@@ -27,6 +27,69 @@ var GANTT_HEADER_HEIGHT = 85;
 var GANTT_BAR_HEIGHT = 30;
 var GANTT_PADDING = 18;
 var GANTT_ROW_HEIGHT = GANTT_BAR_HEIGHT + GANTT_PADDING;
+var LONG_PRESS_MS = 400;
+var DRAG_MOVE_PX = 8;
+var ganttPointerDownAt = 0;
+var ganttPointerX = 0;
+var ganttPointerY = 0;
+var ganttPointerMoved = false;
+
+function resetGanttPointerState() {
+  ganttPointerDownAt = 0;
+  ganttPointerMoved = false;
+}
+
+function wasLongPressOrDrag() {
+  if (ganttPointerMoved) {
+    return true;
+  }
+  if (!ganttPointerDownAt) {
+    return false;
+  }
+  return Date.now() - ganttPointerDownAt >= LONG_PRESS_MS;
+}
+
+function bindGanttPressGuard(container) {
+  if (!container || container.dataset.pressGuardBound === "true") {
+    return;
+  }
+  container.dataset.pressGuardBound = "true";
+  container.addEventListener(
+    "pointerdown",
+    function (event) {
+      ganttPointerDownAt = Date.now();
+      ganttPointerX = event.clientX;
+      ganttPointerY = event.clientY;
+      ganttPointerMoved = false;
+    },
+    true
+  );
+  container.addEventListener(
+    "pointermove",
+    function (event) {
+      if (!ganttPointerDownAt) {
+        return;
+      }
+      if (
+        Math.abs(event.clientX - ganttPointerX) > DRAG_MOVE_PX ||
+        Math.abs(event.clientY - ganttPointerY) > DRAG_MOVE_PX
+      ) {
+        ganttPointerMoved = true;
+      }
+    },
+    true
+  );
+  container.addEventListener(
+    "pointerup",
+    function () {
+      if (ganttPointerDownAt && Date.now() - ganttPointerDownAt >= LONG_PRESS_MS) {
+        ganttPointerMoved = true;
+      }
+    },
+    true
+  );
+  container.addEventListener("pointercancel", resetGanttPointerState, true);
+}
 
 function isSpacer(task) {
   return Boolean(task && task.row_type === "spacer");
@@ -327,6 +390,10 @@ function renderSpacerHits() {
     hit.addEventListener("click", function (event) {
       event.preventDefault();
       event.stopPropagation();
+      if (wasLongPressOrDrag()) {
+        resetGanttPointerState();
+        return;
+      }
       startAddFromSpacer(task);
     });
     container.appendChild(hit);
@@ -345,6 +412,10 @@ function renderSpacerHits() {
     }
     var task = tasks[index];
     if (!isSpacer(task)) {
+      return;
+    }
+    if (wasLongPressOrDrag()) {
+      resetGanttPointerState();
       return;
     }
     event.preventDefault();
@@ -461,6 +532,7 @@ function renderGantt() {
     readonly_dates: false,
     readonly_progress: false,
     on_date_change: function (task, start, end) {
+      ganttPointerMoved = true;
       var current = tasks.find(function (item) {
         return item.id === task.id;
       });
@@ -473,6 +545,7 @@ function renderGantt() {
       }, "日程を保存しました。");
     },
     on_progress_change: function (task, progress) {
+      ganttPointerMoved = true;
       var current = tasks.find(function (item) {
         return item.id === task.id;
       });
@@ -484,6 +557,11 @@ function renderGantt() {
       }, "進捗を保存しました。");
     },
     on_click: function (task) {
+      if (wasLongPressOrDrag()) {
+        resetGanttPointerState();
+        return;
+      }
+      resetGanttPointerState();
       var found = tasks.find(function (item) {
         return item.id === task.id;
       });
@@ -498,7 +576,9 @@ function renderGantt() {
     }
   });
 
-  ignoreVerticalWheelOnGantt(ganttInstance.$container || chartElement.querySelector(".gantt-container"));
+  var container = ganttInstance.$container || chartElement.querySelector(".gantt-container");
+  ignoreVerticalWheelOnGantt(container);
+  bindGanttPressGuard(container);
   renderGutter();
   renderSpacerHits();
 }
