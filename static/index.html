@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>日程管理ガントチャート</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@1.2.2/dist/frappe-gantt.css">
+  <script src="https://cdn.jsdelivr.net/npm/frappe-gantt@1.2.2/dist/frappe-gantt.umd.js"></script>
+</head>
+<body>
+  <main class="gantt-demo">
+    <h1>日程管理ガントチャート</h1>
+    <p class="lede">タスクの期間・進捗・依存関係を一覧し、ドラッグした内容はサーバーに保存します。</p>
+
+    <div class="toolbar">
+      <div class="view-controls" aria-label="表示単位を切り替える">
+        <button type="button" data-view-mode="Day" aria-pressed="false">Day</button>
+        <button type="button" data-view-mode="Week" aria-pressed="true">Week</button>
+        <button type="button" data-view-mode="Month" aria-pressed="false">Month</button>
+      </div>
+      <button type="button" class="add-task-btn" id="open-add-modal">タスクを追加</button>
+    </div>
+
+    <div class="gantt-board">
+      <div class="gantt-gutter" id="gantt-gutter" aria-label="行の追加"></div>
+      <div class="gantt-scroll" tabindex="0" aria-label="日程管理ガントチャート">
+        <p id="loading">タスクを読み込んでいます…</p>
+        <div id="gantt-chart" aria-busy="true"></div>
+      </div>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+
+    <dialog id="task-modal" aria-labelledby="form-heading">
+      <div class="task-modal-inner">
+        <button type="button" class="modal-close-btn" id="modal-close-btn" aria-label="閉じる">×</button>
+        <h2 id="form-heading">タスクを追加</h2>
+        <form id="task-form">
+          <input type="hidden" id="task-id" name="id">
+          <label>
+            名前
+            <input type="text" id="task-name" name="name" required maxlength="80">
+          </label>
+          <label>
+            開始日
+            <input type="date" id="task-start" name="start" required>
+          </label>
+          <label>
+            終了日
+            <input type="date" id="task-end" name="end" required>
+          </label>
+          <label>
+            進捗 (%)
+            <input type="number" id="task-progress" name="progress" min="0" max="100" value="0" required>
+          </label>
+          <div class="deps-field">
+            <p class="cd-label" id="deps-label">依存先（先行タスク）</p>
+            <div class="cd-dropdown" id="cd-dropdown">
+              <button type="button" class="cd-trigger" id="cd-trigger" aria-haspopup="true" aria-expanded="false" aria-labelledby="deps-label">
+                <span id="cd-trigger-text">選択してください</span>
+                <span class="cd-arrow" aria-hidden="true">▼</span>
+              </button>
+              <div class="cd-panel" id="cd-panel" hidden>
+                <ul class="cd-list" id="cd-list" role="listbox" aria-multiselectable="true" aria-label="先行タスク"></ul>
+                <div class="cd-panel-footer">
+                  <button type="button" class="cd-confirm-btn" id="cd-confirm-btn">決定</button>
+                </div>
+              </div>
+            </div>
+            <div class="cd-result" id="cd-result">
+              <p class="cd-result-label">選択された依存先</p>
+              <div class="cd-result-body" id="cd-result-body" aria-live="polite">
+                <span class="cd-empty">なし</span>
+              </div>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="cancel-button">キャンセル</button>
+            <button type="submit" id="save-button">追加</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <section class="panel" aria-labelledby="list-heading">
+      <h2 id="list-heading">タスク一覧</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>名前</th>
+              <th>開始</th>
+              <th>終了</th>
+              <th>進捗</th>
+              <th>依存先</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="task-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="/static/script.js"></script>
+</body>
+</html>
