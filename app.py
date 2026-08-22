@@ -315,8 +315,41 @@ def handle_api_error(error: ApiError):
 
 
 @app.get("/")
-def index():
+def dashboard_page():
     return send_from_directory(STATIC_DIR, "index.html")
+
+
+@app.get("/project/<project_id>")
+def project_page(project_id: str):
+    return send_from_directory(STATIC_DIR, "index.html")
+
+
+@app.get("/project/<project_id>/calendar")
+def project_calendar_page(project_id: str):
+    return send_from_directory(STATIC_DIR, "index.html")
+
+
+@app.get("/project/<project_id>/tasks")
+def project_tasks_page(project_id: str):
+    return send_from_directory(STATIC_DIR, "index.html")
+
+
+@app.get("/api/dashboard")
+def dashboard_data():
+    with _lock:
+        payload = load_payload()
+    return jsonify(
+        {
+            "projects": [
+                {
+                    "id": project["id"],
+                    "name": project["name"],
+                    "tasks": [public_task(task) for task in project.get("tasks", [])],
+                }
+                for project in payload["projects"]
+            ]
+        }
+    )
 
 
 @app.get("/api/projects")

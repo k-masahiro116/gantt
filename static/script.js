@@ -1,4 +1,5 @@
 var PROJECT_STORAGE_KEY = "gantt.projectId";
+var TIMELINE_STORAGE_KEY = "gantt.timelineOpen";
 var UNDO_MS = 15000;
 var PATCH_DEBOUNCE_MS = 250;
 var ganttInstance = null;
@@ -17,7 +18,7 @@ var saveButton = document.getElementById("save-button");
 var cancelButton = document.getElementById("cancel-button");
 var tableBody = document.getElementById("task-table-body");
 var tableWrap = document.getElementById("task-table-wrap");
-var toggleTableBtn = document.getElementById("toggle-table-btn");
+var taskEmpty = document.getElementById("task-empty");
 var currentViewMode = "Week";
 var confirmedDepIds = [];
 var cdDropdown = document.getElementById("cd-dropdown");
@@ -32,6 +33,17 @@ var modalCloseBtn = document.getElementById("modal-close-btn");
 var scrollTodayBtn = document.getElementById("scroll-today-btn");
 var projectSelect = document.getElementById("project-select");
 var addProjectBtn = document.getElementById("add-project-btn");
+var dashAddProjectBtn = document.getElementById("dash-add-project-btn");
+var pageDashboard = document.getElementById("page-dashboard");
+var pageGantt = document.getElementById("page-gantt");
+var timelineToggle = document.getElementById("timeline-toggle");
+var timelineStream = document.getElementById("timeline-stream");
+var timelineEmpty = document.getElementById("timeline-empty");
+var dashTodayLabel = document.getElementById("dash-today-label");
+var dashStatus = document.getElementById("dash-status");
+var dashEmpty = document.getElementById("dash-empty");
+var dashContent = document.getElementById("dash-content");
+var ganttProjectName = document.getElementById("gantt-project-name");
 var projectMenuBtn = document.getElementById("project-menu-btn");
 var projectMenuPanel = document.getElementById("project-menu-panel");
 var renameProjectBtn = document.getElementById("rename-project-btn");
@@ -45,6 +57,38 @@ var projectSaveBtn = document.getElementById("project-save-btn");
 var projectCancelBtn = document.getElementById("project-cancel-btn");
 var projectModalCloseBtn = document.getElementById("project-modal-close-btn");
 var ganttGutter = document.getElementById("gantt-gutter");
+var workspaceViewButtons = Array.prototype.slice.call(document.querySelectorAll("button[data-workspace-view]"));
+var calYearEl = document.getElementById("cal-year");
+var calMonthEl = document.getElementById("cal-month");
+var calGrid = document.getElementById("cal-grid");
+var calList = document.getElementById("cal-list");
+var calOverlay = document.getElementById("cal-overlay");
+var calDialogTitle = document.getElementById("cal-dialog-title");
+var calDialogEvents = document.getElementById("cal-dialog-events");
+var calYear = null;
+var calMonth = null;
+var holidays = {};
+var holidaysPromise = null;
+var DAYS_JA = ["日", "月", "火", "水", "木", "金", "土"];
+var FALLBACK_HOLIDAYS = {
+  "2026-01-01": "元日",
+  "2026-01-12": "成人の日",
+  "2026-02-11": "建国記念の日",
+  "2026-02-23": "天皇誕生日",
+  "2026-03-20": "春分の日",
+  "2026-04-29": "昭和の日",
+  "2026-05-03": "憲法記念日",
+  "2026-05-04": "みどりの日",
+  "2026-05-05": "こどもの日",
+  "2026-05-06": "振替休日",
+  "2026-07-20": "海の日",
+  "2026-08-11": "山の日",
+  "2026-09-21": "敬老の日",
+  "2026-09-23": "秋分の日",
+  "2026-10-12": "スポーツの日",
+  "2026-11-03": "文化の日",
+  "2026-11-23": "勤労感謝の日"
+};
 var GANTT_HEADER_HEIGHT = 85;
 var GANTT_BAR_HEIGHT = 30;
 var GANTT_PADDING = 18;
@@ -59,14 +103,80 @@ var undoRestore = null;
 var patchTimers = {};
 var pendingPatches = {};
 
-function setStatus(message, kind) {
-  statusElement.textContent = message || "";
-  statusElement.classList.remove("is-busy", "is-error");
+function setDashStatus(message, kind) {
+  dashStatus.textContent = message || "";
+  dashStatus.classList.remove("is-busy", "is-error");
   if (kind === "busy") {
-    statusElement.classList.add("is-busy");
+    dashStatus.classList.add("is-busy");
   } else if (kind === "error") {
-    statusElement.classList.add("is-error");
+    dashStatus.classList.add("is-error");
   }
+}
+
+function parseRoute() {
+  var path = window.location.pathname.replace(/\/+$/, "") || "/";
+  var calendar = path.match(/^\/project\/([^/]+)\/calendar$/);
+  if (calendar) {
+    return { page: "gantt", view: "calendar", projectId: decodeURIComponent(calendar[1]) };
+  }
+  var tasksView = path.match(/^\/project\/([^/]+)\/tasks$/);
+  if (tasksView) {
+    return { page: "gantt", view: "tasks", projectId: decodeURIComponent(tasksView[1]) };
+  }
+  var match = path.match(/^\/project\/([^/]+)$/);
+  if (match) {
+    return { page: "gantt", view: "gantt", projectId: decodeURIComponent(match[1]) };
+  }
+  return { page: "dashboard", view: null };
+}
+
+function isDashboard() {
+  return parseRoute().page === "dashboard";
+}
+
+function currentWorkspaceView() {
+  return parseRoute().view || "gantt";
+}
+
+function projectPath(projectId, view) {
+  var base = "/project/" + encodeURIComponent(projectId);
+  if (view === "calendar") {
+    return base + "/calendar";
+  }
+  if (view === "tasks") {
+    return base + "/tasks";
+  }
+  return base;
+}
+
+function navigate(path) {
+  var prev = parseRoute();
+  var normalized = String(path || "").replace(/\/+$/, "") || "/";
+  if ((window.location.pathname.replace(/\/+$/, "") || "/") === normalized) {
+    boot();
+    return;
+  }
+  history.pushState({}, "", path);
+  var next = parseRoute();
+  if (
+    prev.page === "gantt" &&
+    next.page === "gantt" &&
+    prev.projectId === next.projectId &&
+    currentProjectId === next.projectId
+  ) {
+    closeCalendarDialog();
+    renderWorkspace();
+    var labels = { calendar: "カレンダー", tasks: "タスク", gantt: "ガント" };
+    setStatus((labels[next.view] || "ガント") + "表示に切り替えました。");
+    return;
+  }
+  boot();
+}
+
+function updateGanttHeading() {
+  var project = currentProject();
+  ganttProjectName.textContent = project ? project.name : "";
+  document.title = project ? project.name + " — 日程管理" : "日程管理";
 }
 
 function clearUndo() {
@@ -121,6 +231,32 @@ function isOverdue(task) {
   return String(task.end) < localToday();
 }
 
+function taskStatusLabel(task) {
+  var progress = Number(task && task.progress);
+  if (!isFinite(progress) || progress <= 0) {
+    return "未着手";
+  }
+  if (progress >= 100) {
+    return "完了";
+  }
+  return "対応中";
+}
+
+function statusBadgeHtml(task) {
+  var label = taskStatusLabel(task);
+  return '<span class="tbl-status" data-status="' + escapeHtml(label) + '">' + escapeHtml(label) + "</span>";
+}
+
+function syncStatusPreview() {
+  var preview = document.getElementById("task-status-preview");
+  if (!preview) {
+    return;
+  }
+  var label = taskStatusLabel({ progress: document.getElementById("task-progress").value });
+  preview.setAttribute("data-status", label);
+  preview.textContent = label;
+}
+
 function currentProject() {
   return projects.find(function (project) {
     return project.id === currentProjectId;
@@ -158,6 +294,7 @@ function renderProjectSelect() {
     openAddModalBtn.disabled = true;
     currentProjectId = "";
     persistProjectId();
+    updateGanttHeading();
     return;
   }
   projects.forEach(function (project) {
@@ -176,6 +313,7 @@ function renderProjectSelect() {
   projectMenuBtn.disabled = false;
   openAddModalBtn.disabled = false;
   persistProjectId();
+  updateGanttHeading();
 }
 
 function openProjectModal(mode, project) {
@@ -271,6 +409,8 @@ function toGanttTasks() {
       item.custom_class = "is-spacer";
     } else if (isOverdue(task)) {
       item.custom_class = "is-overdue";
+    } else if (taskStatusLabel(task) === "完了") {
+      item.custom_class = "is-done";
     }
     return item;
   });
@@ -505,6 +645,7 @@ function resetForm() {
   document.getElementById("task-start").value = dates.start;
   document.getElementById("task-end").value = dates.end;
   document.getElementById("task-progress").value = "0";
+  syncStatusPreview();
   formHeading.textContent = "タスクを追加";
   saveButton.textContent = "追加";
   confirmedDepIds = [];
@@ -522,6 +663,7 @@ function startAddFromSpacer(task) {
   document.getElementById("task-start").value = task.start || defaultTaskDates().start;
   document.getElementById("task-end").value = task.end || defaultTaskDates().end;
   document.getElementById("task-progress").value = "0";
+  syncStatusPreview();
   confirmedDepIds = [];
   fillDependencySelect(task.id);
   renderDepTags([]);
@@ -606,6 +748,7 @@ function startEdit(task) {
   document.getElementById("task-start").value = task.start;
   document.getElementById("task-end").value = task.end;
   document.getElementById("task-progress").value = String(task.progress);
+  syncStatusPreview();
   fillDependencySelect(task.id);
   setDependencySelection(task.dependencies);
   formHeading.textContent = "タスクを編集";
@@ -648,6 +791,7 @@ function renderTable() {
       "<td>" + escapeHtml(task.name) + overdueMark + "</td>" +
       "<td>" + escapeHtml(task.start) + "</td>" +
       "<td>" + escapeHtml(task.end) + "</td>" +
+      "<td>" + statusBadgeHtml(task) + "</td>" +
       "<td>" + escapeHtml(task.progress) + "%</td>" +
       "<td>" + escapeHtml(depLabel || "なし") + "</td>" +
       '<td class="task-row-actions">' +
@@ -658,6 +802,14 @@ function renderTable() {
       "</td>";
     tableBody.appendChild(row);
   });
+  var hasTasks = realTasks().length > 0;
+  if (taskEmpty) {
+    taskEmpty.hidden = hasTasks;
+  }
+  if (tableWrap) {
+    tableWrap.hidden = !hasTasks;
+  }
+  renderTimeline();
 }
 
 function moveTask(taskId, delta) {
@@ -808,6 +960,18 @@ function decorateBars() {
   });
 }
 
+function freezeGanttAnimations() {
+  Array.prototype.slice.call(chartElement.querySelectorAll("animate")).forEach(function (el) {
+    var target = el.parentNode;
+    var name = el.getAttribute("attributeName");
+    var to = el.getAttribute("to");
+    if (target && name && to != null) {
+      target.setAttribute(name, to);
+    }
+    el.remove();
+  });
+}
+
 function renderGantt(options) {
   options = options || {};
   var savedScroll = captureScrollLeft();
@@ -888,8 +1052,347 @@ function renderGantt(options) {
   renderGutter();
   renderSpacerHits();
   decorateBars();
+  freezeGanttAnimations();
   scrollTodayBtn.disabled = false;
   applyScrollLeft(savedScroll, options.focusId);
+}
+
+function toDateStr(year, month, day) {
+  return year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+}
+
+function getDaysInMonth(year, month) {
+  return new Date(year, month, 0).getDate();
+}
+
+function isCalendarToday(year, month, day) {
+  var today = new Date();
+  return today.getFullYear() === year && today.getMonth() + 1 === month && today.getDate() === day;
+}
+
+function getEventsForDate(dateStr) {
+  return realTasks().filter(function (task) {
+    return String(task.start) <= dateStr && dateStr <= String(task.end);
+  }).map(function (task) {
+    return {
+      id: task.id,
+      title: task.name,
+      start: task.start,
+      end: task.end,
+      progress: task.progress,
+      status: taskStatusLabel(task),
+      overdue: isOverdue(task)
+    };
+  });
+}
+
+function loadHolidays() {
+  if (holidaysPromise) {
+    return holidaysPromise;
+  }
+  holidays = FALLBACK_HOLIDAYS;
+  holidaysPromise = fetch("https://holidays-jp.github.io/api/v1/date.json")
+    .then(function (response) {
+      return response.ok ? response.json() : null;
+    })
+    .catch(function () {
+      return null;
+    })
+    .then(function (data) {
+      if (data) {
+        holidays = data;
+      }
+      if (currentWorkspaceView() === "calendar") {
+        renderCalendar(calYear, calMonth);
+      }
+      return holidays;
+    });
+  return holidaysPromise;
+}
+
+function ensureCalendarMonth() {
+  if (calYear !== null && calMonth !== null) {
+    return;
+  }
+  var today = new Date();
+  calYear = today.getFullYear();
+  calMonth = today.getMonth() + 1;
+}
+
+function applyWorkspaceView() {
+  var view = currentWorkspaceView();
+  if (view !== "calendar" && view !== "tasks") {
+    view = "gantt";
+  }
+  pageGantt.setAttribute("data-workspace-view", view);
+  workspaceViewButtons.forEach(function (button) {
+    button.setAttribute("aria-pressed", String(button.dataset.workspaceView === view));
+  });
+}
+
+function renderWorkspace(options) {
+  applyWorkspaceView();
+  var view = currentWorkspaceView();
+  if (view === "calendar") {
+    renderCalendarView();
+    return;
+  }
+  if (view === "tasks") {
+    renderTable();
+    return;
+  }
+  renderGantt(options);
+}
+
+function renderCalendarView() {
+  ensureCalendarMonth();
+  renderCalendar(calYear, calMonth);
+  loadHolidays();
+  window.setTimeout(function () {
+    scrollCalendarToToday();
+  }, 100);
+}
+
+function renderCalendar(year, month) {
+  if (!year || !month) {
+    return;
+  }
+  calYearEl.textContent = year;
+  calMonthEl.textContent = month;
+  renderCalendarGrid(year, month);
+  renderCalendarList(year, month);
+}
+
+function appendCalendarEvents(parent, dayEvents, className, moreClassName) {
+  var shown = Math.min(dayEvents.length, 2);
+  for (var i = 0; i < shown; i += 1) {
+    var eventEl = document.createElement("div");
+    eventEl.className = className;
+    eventEl.setAttribute("data-status", dayEvents[i].status);
+    if (dayEvents[i].overdue) {
+      eventEl.classList.add("is-overdue");
+    }
+    eventEl.textContent = dayEvents[i].title;
+    parent.appendChild(eventEl);
+  }
+  if (dayEvents.length > 2) {
+    var moreEl = document.createElement("div");
+    moreEl.className = moreClassName;
+    moreEl.textContent = "… 他" + (dayEvents.length - 2) + "件";
+    parent.appendChild(moreEl);
+  }
+}
+
+function renderCalendarGrid(year, month) {
+  calGrid.innerHTML = "";
+  var firstDow = new Date(year, month - 1, 1).getDay();
+  var daysIn = getDaysInMonth(year, month);
+  var prevMonth = month === 1 ? 12 : month - 1;
+  var prevYear = month === 1 ? year - 1 : year;
+  var prevDays = getDaysInMonth(prevYear, prevMonth);
+  var total = Math.ceil((firstDow + daysIn) / 7) * 7;
+
+  for (var i = 0; i < total; i += 1) {
+    var cell = document.createElement("div");
+    cell.className = "cal-cell";
+    var day;
+    var cellYear = year;
+    var cellMonth = month;
+    var isOther = false;
+
+    if (i < firstDow) {
+      day = prevDays - firstDow + i + 1;
+      cellMonth = prevMonth;
+      cellYear = prevYear;
+      isOther = true;
+    } else if (i >= firstDow + daysIn) {
+      day = i - firstDow - daysIn + 1;
+      cellMonth = month === 12 ? 1 : month + 1;
+      cellYear = month === 12 ? year + 1 : year;
+      isOther = true;
+    } else {
+      day = i - firstDow + 1;
+    }
+
+    var dow = i % 7;
+    var dateStr = toDateStr(cellYear, cellMonth, day);
+    var isHoliday = !isOther && Boolean(holidays[dateStr]);
+
+    if (isOther) {
+      cell.classList.add("cal-cell--other-month");
+    }
+    if (isHoliday) {
+      cell.classList.add("cal-cell--holiday");
+    }
+    if (dow === 0 || isHoliday) {
+      cell.classList.add("cal-cell--sun");
+    } else if (dow === 6) {
+      cell.classList.add("cal-cell--sat");
+    }
+    if (!isOther && isCalendarToday(year, month, day)) {
+      cell.classList.add("cal-cell--today");
+    }
+
+    var numEl = document.createElement("span");
+    numEl.className = "cal-date-num";
+    numEl.textContent = day;
+    cell.appendChild(numEl);
+
+    if (isHoliday) {
+      var holidayEl = document.createElement("span");
+      holidayEl.className = "cal-holiday-name";
+      holidayEl.textContent = holidays[dateStr];
+      cell.appendChild(holidayEl);
+    }
+
+    if (!isOther) {
+      var dayEvents = getEventsForDate(dateStr);
+      if (dayEvents.length) {
+        cell.classList.add("cal-cell--has-events");
+        appendCalendarEvents(cell, dayEvents, "cal-event", "cal-event-more");
+        (function (boundDate, boundEvents) {
+          cell.addEventListener("click", function () {
+            showCalendarDialog(boundDate, boundEvents);
+          });
+        })(dateStr, dayEvents);
+      }
+    }
+    calGrid.appendChild(cell);
+  }
+}
+
+function renderCalendarList(year, month) {
+  calList.innerHTML = "";
+  var daysIn = getDaysInMonth(year, month);
+
+  for (var day = 1; day <= daysIn; day += 1) {
+    var dateStr = toDateStr(year, month, day);
+    var dow = new Date(year, month - 1, day).getDay();
+    var isHoliday = Boolean(holidays[dateStr]);
+    var dayEvents = getEventsForDate(dateStr);
+    var row = document.createElement("div");
+    row.className = "cal-list-row";
+    row.id = "cal-row-" + dateStr;
+
+    if (isCalendarToday(year, month, day)) {
+      row.classList.add("cal-list-row--today");
+    }
+    if (isHoliday) {
+      row.classList.add("cal-list-row--holiday");
+    } else if (dow === 0) {
+      row.classList.add("cal-list-row--sun");
+    } else if (dow === 6) {
+      row.classList.add("cal-list-row--sat");
+    }
+    if (dayEvents.length) {
+      row.classList.add("cal-list-row--has-events");
+    }
+
+    var datePart = document.createElement("div");
+    datePart.className = "cal-list-date";
+    var dateNum = document.createElement("div");
+    dateNum.className = "cal-list-date-num";
+    dateNum.textContent = day;
+    var dateDay = document.createElement("div");
+    dateDay.className = "cal-list-date-day";
+    dateDay.textContent = isHoliday ? "祝" : DAYS_JA[dow];
+    datePart.appendChild(dateNum);
+    datePart.appendChild(dateDay);
+    row.appendChild(datePart);
+
+    var eventsPart = document.createElement("div");
+    eventsPart.className = "cal-list-events";
+    if (!dayEvents.length) {
+      var empty = document.createElement("p");
+      empty.className = "cal-list-no-events";
+      empty.textContent = "予定なし";
+      eventsPart.appendChild(empty);
+    } else {
+      appendCalendarEvents(eventsPart, dayEvents, "cal-list-event", "cal-list-event-more");
+      (function (boundDate, boundEvents) {
+        row.addEventListener("click", function () {
+          showCalendarDialog(boundDate, boundEvents);
+        });
+      })(dateStr, dayEvents);
+    }
+    row.appendChild(eventsPart);
+    calList.appendChild(row);
+  }
+}
+
+function showCalendarDialog(dateStr, dayEvents) {
+  var parts = dateStr.split("-");
+  var month = parseInt(parts[1], 10);
+  var day = parseInt(parts[2], 10);
+  var dow = new Date(parseInt(parts[0], 10), month - 1, day).getDay();
+  calDialogTitle.textContent = month + "月" + day + "日（" + DAYS_JA[dow] + "）";
+  calDialogEvents.innerHTML = "";
+  dayEvents.forEach(function (eventItem) {
+    var item = document.createElement("li");
+    item.className = "cal-dialog-event";
+    var title = document.createElement("div");
+    title.className = "cal-dialog-event-title";
+    title.textContent = eventItem.title;
+    var statusBadge = document.createElement("span");
+    statusBadge.className = "tbl-status";
+    statusBadge.setAttribute("data-status", eventItem.status);
+    statusBadge.textContent = eventItem.status;
+    title.appendChild(statusBadge);
+    if (eventItem.overdue) {
+      var badge = document.createElement("span");
+      badge.className = "overdue-badge";
+      badge.textContent = "遅延";
+      title.appendChild(badge);
+    }
+    var meta = document.createElement("div");
+    meta.className = "cal-dialog-event-meta";
+    meta.textContent = eventItem.start + " 〜 " + eventItem.end + "　進捗 " + eventItem.progress + "%";
+    var hint = document.createElement("div");
+    hint.className = "cal-dialog-event-hint";
+    hint.textContent = "クリックして編集";
+    item.appendChild(title);
+    item.appendChild(meta);
+    item.appendChild(hint);
+    item.addEventListener("click", function () {
+      var task = tasks.find(function (current) {
+        return current.id === eventItem.id;
+      });
+      closeCalendarDialog();
+      if (task) {
+        startEdit(task);
+      }
+    });
+    calDialogEvents.appendChild(item);
+  });
+  calOverlay.classList.add("is-open");
+  calOverlay.setAttribute("aria-hidden", "false");
+}
+
+function closeCalendarDialog() {
+  calOverlay.classList.remove("is-open");
+  calOverlay.setAttribute("aria-hidden", "true");
+}
+
+function scrollCalendarToToday() {
+  if (window.matchMedia("(min-width: 768px)").matches) {
+    return;
+  }
+  var today = localToday();
+  var target = document.getElementById("cal-row-" + today);
+  if (target) {
+    target.scrollIntoView({ block: "start" });
+  }
+}
+
+function goCalendarToday() {
+  var today = new Date();
+  calYear = today.getFullYear();
+  calMonth = today.getMonth() + 1;
+  renderCalendar(calYear, calMonth);
+  window.setTimeout(function () {
+    scrollCalendarToToday();
+  }, 100);
+  setStatus("今月を表示しています。");
 }
 
 function api(path, options) {
@@ -911,7 +1414,7 @@ function loadTasks(message, options) {
   if (!currentProjectId) {
     tasks = [];
     renderTable();
-    renderGantt(options);
+    renderWorkspace(options);
     chartElement.setAttribute("aria-busy", "false");
     loadingElement.hidden = true;
     if (message) {
@@ -936,7 +1439,7 @@ function loadTasks(message, options) {
       }
     }
     renderTable();
-    renderGantt(options);
+    renderWorkspace(options);
     chartElement.setAttribute("aria-busy", "false");
     loadingElement.hidden = true;
     if (message) {
@@ -948,8 +1451,367 @@ function loadTasks(message, options) {
 function loadApp(message, options) {
   return api("/api/projects").then(function (data) {
     projects = Array.isArray(data.projects) ? data.projects : [];
+    var route = parseRoute();
+    if (route.page === "gantt") {
+      if (!projects.some(function (project) { return project.id === route.projectId; })) {
+        navigate("/");
+        return;
+      }
+      currentProjectId = route.projectId;
+      persistProjectId();
+    }
     renderProjectSelect();
     return loadTasks(message, options);
+  });
+}
+
+function taskDurationDays(task) {
+  var startParts = String(task.start).split("-").map(Number);
+  var endParts = String(task.end).split("-").map(Number);
+  var start = new Date(startParts[0], (startParts[1] || 1) - 1, startParts[2] || 1);
+  var end = new Date(endParts[0], (endParts[1] || 1) - 1, endParts[2] || 1);
+  var days = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+  return Math.max(days, 1);
+}
+
+function summarizeProject(project) {
+  var reals = (project.tasks || []).filter(function (task) {
+    return !isSpacer(task);
+  });
+  var today = localToday();
+  var overdue = 0;
+  var remaining = 0;
+  var todayActive = 0;
+  var weight = 0;
+  var weighted = 0;
+  var minStart = null;
+  var maxEnd = null;
+  reals.forEach(function (task) {
+    var duration = taskDurationDays(task);
+    var progress = Number(task.progress) || 0;
+    weight += duration;
+    weighted += duration * progress;
+    if (!minStart || task.start < minStart) {
+      minStart = task.start;
+    }
+    if (!maxEnd || task.end > maxEnd) {
+      maxEnd = task.end;
+    }
+    if (progress < 100) {
+      remaining += 1;
+    }
+    if (isOverdue(task)) {
+      overdue += 1;
+    }
+    if (task.start <= today && today <= task.end && progress < 100) {
+      todayActive += 1;
+    }
+  });
+  return {
+    id: project.id,
+    name: project.name,
+    progress: weight ? Math.round(weighted / weight) : null,
+    start: minStart,
+    end: maxEnd,
+    overdue: overdue,
+    remaining: remaining,
+    todayActive: todayActive,
+    taskCount: reals.length,
+    tasks: reals
+  };
+}
+
+function collectTodayItems(summaries) {
+  var today = localToday();
+  var items = [];
+  summaries.forEach(function (summary) {
+    summary.tasks.forEach(function (task) {
+      var overdue = isOverdue(task);
+      var active = task.start <= today && today <= task.end && Number(task.progress) < 100;
+      if (!overdue && !active) {
+        return;
+      }
+      items.push({
+        projectId: summary.id,
+        projectName: summary.name,
+        name: task.name,
+        end: task.end,
+        kind: overdue ? "overdue" : "today"
+      });
+    });
+  });
+  items.sort(function (a, b) {
+    if (a.kind !== b.kind) {
+      return a.kind === "overdue" ? -1 : 1;
+    }
+    if (a.end === b.end) {
+      return 0;
+    }
+    return a.end < b.end ? -1 : 1;
+  });
+  return items.slice(0, 7);
+}
+
+function sortSummaries(summaries) {
+  return summaries.slice().sort(function (a, b) {
+    if (Boolean(a.overdue) !== Boolean(b.overdue)) {
+      return a.overdue ? -1 : 1;
+    }
+    if (!a.end && !b.end) {
+      return 0;
+    }
+    if (!a.end) {
+      return 1;
+    }
+    if (!b.end) {
+      return -1;
+    }
+    if (a.end === b.end) {
+      return 0;
+    }
+    return a.end < b.end ? -1 : 1;
+  });
+}
+
+function formatTimelineDate(iso) {
+  var parts = String(iso).split("-").map(Number);
+  if (!parts[0]) {
+    return String(iso);
+  }
+  return parts[0] + "年" + parts[1] + "月" + parts[2] + "日";
+}
+
+function formatTimelineShortDate(iso) {
+  var parts = String(iso).split("-");
+  if (parts.length !== 3) {
+    return String(iso);
+  }
+  return parts[0] + "/" + parts[1] + "/" + parts[2];
+}
+
+function sortedTimelineTasks() {
+  var order = {};
+  tasks.forEach(function (task, index) {
+    order[task.id] = index;
+  });
+  return realTasks().slice().sort(function (a, b) {
+    if (a.start !== b.start) {
+      return a.start < b.start ? -1 : 1;
+    }
+    if (a.end !== b.end) {
+      return a.end < b.end ? -1 : 1;
+    }
+    return (order[a.id] || 0) - (order[b.id] || 0);
+  });
+}
+
+function appendTimelineTodayMarker(parent) {
+  var marker = document.createElement("div");
+  marker.className = "tl-today";
+  marker.textContent = "今日 " + formatTimelineDate(localToday());
+  parent.appendChild(marker);
+}
+
+function renderTimeline() {
+  if (!timelineStream || !timelineEmpty) {
+    return;
+  }
+  var items = sortedTimelineTasks();
+  timelineEmpty.hidden = items.length > 0;
+  timelineStream.hidden = items.length === 0;
+  timelineStream.innerHTML = "";
+  if (!items.length) {
+    return;
+  }
+  var today = localToday();
+  var todayInserted = false;
+  var lastStart = "";
+  items.forEach(function (task) {
+    var start = String(task.start);
+    if (!todayInserted && start > today) {
+      appendTimelineTodayMarker(timelineStream);
+      todayInserted = true;
+    }
+    if (start !== lastStart) {
+      var heading = document.createElement("div");
+      heading.className = "tl-date";
+      if (start === today) {
+        heading.classList.add("is-today");
+        heading.textContent = "今日 " + formatTimelineDate(start);
+        todayInserted = true;
+      } else {
+        heading.textContent = formatTimelineDate(start);
+      }
+      timelineStream.appendChild(heading);
+      lastStart = start;
+    }
+    var overdueHtml = isOverdue(task) ? '<span class="overdue-badge">遅延</span>' : "";
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "tl-item";
+    button.dataset.id = task.id;
+    button.dataset.status = taskStatusLabel(task);
+    button.title = task.name;
+    button.innerHTML =
+      '<div class="tl-item-head">' +
+        '<span class="tl-item-name">' + escapeHtml(task.name) + "</span>" +
+        statusBadgeHtml(task) + overdueHtml +
+      "</div>" +
+      '<p class="tl-item-meta">' +
+        escapeHtml(formatTimelineShortDate(task.start)) +
+        " 〜 " +
+        escapeHtml(formatTimelineShortDate(task.end)) +
+      "</p>";
+    timelineStream.appendChild(button);
+  });
+  if (!todayInserted) {
+    appendTimelineTodayMarker(timelineStream);
+  }
+}
+
+function isTimelineOpen() {
+  return pageGantt.getAttribute("data-timeline") === "open";
+}
+
+function applyTimelinePane(open) {
+  pageGantt.setAttribute("data-timeline", open ? "open" : "closed");
+  if (timelineToggle) {
+    timelineToggle.setAttribute("aria-pressed", open ? "true" : "false");
+    timelineToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+}
+
+function readTimelineOpen() {
+  var saved = window.localStorage.getItem(TIMELINE_STORAGE_KEY);
+  return saved === "1";
+}
+
+function persistTimelineOpen(open) {
+  window.localStorage.setItem(TIMELINE_STORAGE_KEY, open ? "1" : "0");
+}
+
+function formatTodayLabel(iso) {
+  var parts = String(iso).split("-").map(Number);
+  var date = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+  var week = ["日", "月", "火", "水", "木", "金", "土"];
+  return parts[0] + "年" + parts[1] + "月" + parts[2] + "日（" + week[date.getDay()] + "）";
+}
+
+function renderDashboard(payload) {
+  var summaries = (payload.projects || []).map(summarizeProject);
+  dashTodayLabel.textContent = formatTodayLabel(localToday());
+  if (!summaries.length) {
+    dashEmpty.hidden = false;
+    dashContent.hidden = true;
+    return;
+  }
+  dashEmpty.hidden = true;
+  dashContent.hidden = false;
+  var overdueTotal = 0;
+  var todayTotal = 0;
+  summaries.forEach(function (summary) {
+    overdueTotal += summary.overdue;
+    todayTotal += summary.todayActive;
+  });
+  document.getElementById("dash-count-projects").textContent = String(summaries.length);
+  document.getElementById("dash-count-overdue").textContent = String(overdueTotal);
+  document.getElementById("dash-count-today").textContent = String(todayTotal);
+
+  var todayItems = collectTodayItems(summaries);
+  var todayList = document.getElementById("dash-today-list");
+  var todayEmpty = document.getElementById("dash-today-empty");
+  todayList.innerHTML = "";
+  if (!todayItems.length) {
+    todayEmpty.hidden = false;
+    todayList.hidden = true;
+  } else {
+    todayEmpty.hidden = true;
+    todayList.hidden = false;
+    todayItems.forEach(function (item) {
+      var li = document.createElement("li");
+      var kindLabel = item.kind === "overdue" ? "遅延" : "今日";
+      var kindClass = item.kind === "overdue" ? "badge-overdue" : "badge-today";
+      li.innerHTML =
+        '<a href="' + projectPath(item.projectId) + '" data-nav>' +
+        '<div class="today-row">' +
+        '<span class="badge ' + kindClass + '">' + kindLabel + "</span>" +
+        '<span class="name">' + escapeHtml(item.name) + "</span>" +
+        '<span class="project">' + escapeHtml(item.projectName) + "</span>" +
+        "</div></a>";
+      todayList.appendChild(li);
+    });
+  }
+
+  var projectList = document.getElementById("dash-project-list");
+  projectList.innerHTML = "";
+  sortSummaries(summaries).forEach(function (summary) {
+    var li = document.createElement("li");
+    var body;
+    if (!summary.taskCount) {
+      body = '<p class="project-meta">タスクがまだありません</p>';
+    } else {
+      var overdueBadge = summary.overdue
+        ? ' <span class="badge badge-overdue">遅延 ' + summary.overdue + "</span>"
+        : "";
+      body =
+        '<div class="progress">' +
+        '<div class="progress-track" aria-hidden="true"><div class="progress-fill" style="width: ' +
+        summary.progress +
+        '%"></div></div>' +
+        '<span class="progress-value">' + summary.progress + "%</span></div>" +
+        '<p class="project-meta">' +
+        escapeHtml(summary.start) + " 〜 " + escapeHtml(summary.end) +
+        overdueBadge + "　残り " + summary.remaining + "</p>";
+    }
+    li.innerHTML =
+      '<a class="project-card" href="' + projectPath(summary.id) + '" data-nav>' +
+      '<div class="project-head"><h3>' + escapeHtml(summary.name) +
+      '</h3><span class="open-label">開く</span></div>' + body + "</a>";
+    projectList.appendChild(li);
+  });
+}
+
+function loadDashboard(message) {
+  if (message) {
+    setDashStatus(message);
+  } else {
+    setDashStatus("読み込んでいます…", "busy");
+  }
+  return api("/api/dashboard")
+    .then(function (data) {
+      renderDashboard(data);
+      setDashStatus(message || "");
+    })
+    .catch(function (error) {
+      console.error(error);
+      setDashStatus("読み込めませんでした。サーバーが起動しているか確認してください。", "error");
+    });
+}
+
+function boot() {
+  var route = parseRoute();
+  pageDashboard.hidden = route.page !== "dashboard";
+  pageGantt.hidden = route.page !== "gantt";
+  closeProjectMenu();
+  closeCalendarDialog();
+  if (route.page === "dashboard") {
+    document.title = "日程管理";
+    closeTaskModal();
+    return loadDashboard();
+  }
+  applyWorkspaceView();
+  applyTimelinePane(readTimelineOpen());
+  loadingElement.hidden = false;
+  chartElement.setAttribute("aria-busy", "true");
+  var hints = {
+    calendar: "日付を押すとその日のタスクを確認できます。タスクを押すと編集できます。",
+    tasks: "一覧から編集・並び替え・削除ができます。",
+    gantt: "タスクバーをドラッグして日程を、ハンドルで進捗を変えられます。変更は保存されます。"
+  };
+  return loadApp(hints[currentWorkspaceView()] || hints.gantt).catch(function (error) {
+    console.error(error);
+    loadingElement.hidden = true;
+    setStatus("タスクを読み込めませんでした。サーバーが起動しているか確認してください。", "error");
   });
 }
 
@@ -973,6 +1835,9 @@ function patchTask(taskId, body, successMessage) {
           return task.id === updated.id ? updated : task;
         });
         renderTable();
+        if (currentWorkspaceView() === "calendar") {
+          renderCalendar(calYear, calMonth);
+        }
         setStatus(successMessage);
       })
       .catch(function (error) {
@@ -1021,6 +1886,11 @@ function restoreDeletedProject(id, name, snapshotTasks) {
   }).then(function () {
     currentProjectId = id;
     persistProjectId();
+    if (isDashboard()) {
+      navigate(projectPath(id));
+      return;
+    }
+    history.replaceState({}, "", projectPath(id));
     return loadApp("プロジェクトを元に戻しました。");
   });
 }
@@ -1040,6 +1910,7 @@ viewButtons.forEach(function (button) {
     if (ganttInstance) {
       ganttInstance.change_view_mode(currentViewMode, false);
       applyMonthDisplayRange(ganttInstance);
+      freezeGanttAnimations();
       applyScrollLeft(saved);
     }
     var labels = { Day: "日", Week: "週", Month: "月" };
@@ -1049,6 +1920,83 @@ viewButtons.forEach(function (button) {
 
 scrollTodayBtn.addEventListener("click", function () {
   scrollGanttToToday();
+});
+
+workspaceViewButtons.forEach(function (button) {
+  button.addEventListener("click", function () {
+    if (!currentProjectId) {
+      return;
+    }
+    navigate(projectPath(currentProjectId, button.dataset.workspaceView));
+  });
+});
+
+if (timelineToggle) {
+  timelineToggle.addEventListener("click", function () {
+    var open = !isTimelineOpen();
+    applyTimelinePane(open);
+    persistTimelineOpen(open);
+  });
+}
+
+if (timelineStream) {
+  timelineStream.addEventListener("click", function (event) {
+    var item = event.target.closest(".tl-item");
+    if (!item) {
+      return;
+    }
+    var task = tasks.find(function (entry) {
+      return entry.id === item.dataset.id;
+    });
+    if (!task || isSpacer(task)) {
+      return;
+    }
+    startEdit(task);
+  });
+}
+
+document.getElementById("cal-prev").addEventListener("click", function () {
+  ensureCalendarMonth();
+  calMonth -= 1;
+  if (calMonth < 1) {
+    calMonth = 12;
+    calYear -= 1;
+  }
+  renderCalendar(calYear, calMonth);
+});
+
+document.getElementById("cal-next").addEventListener("click", function () {
+  ensureCalendarMonth();
+  calMonth += 1;
+  if (calMonth > 12) {
+    calMonth = 1;
+    calYear += 1;
+  }
+  renderCalendar(calYear, calMonth);
+});
+
+document.getElementById("cal-today").addEventListener("click", function () {
+  goCalendarToday();
+});
+
+document.getElementById("cal-dialog-close").addEventListener("click", function () {
+  closeCalendarDialog();
+});
+
+calOverlay.addEventListener("click", function (event) {
+  if (event.target === calOverlay) {
+    closeCalendarDialog();
+  }
+});
+
+document.addEventListener("keydown", function (event) {
+  if (event.key === "Escape" && calOverlay.classList.contains("is-open")) {
+    closeCalendarDialog();
+  }
+});
+
+document.getElementById("task-progress").addEventListener("input", function () {
+  syncStatusPreview();
 });
 
 form.addEventListener("submit", function (event) {
@@ -1107,20 +2055,20 @@ openAddModalBtn.addEventListener("click", function () {
 });
 
 projectSelect.addEventListener("change", function () {
-  currentProjectId = projectSelect.value;
-  persistProjectId();
   closeTaskModal();
   closeProjectMenu();
-  var project = currentProject();
-  var name = project ? project.name : "";
-  loadTasks(name ? "プロジェクト「" + name + "」を表示しています。" : "").catch(function (error) {
-    console.error(error);
-    setStatus("タスクを読み込めませんでした: " + error.message, "error");
-  });
+  if (!projectSelect.value) {
+    return;
+  }
+  navigate(projectPath(projectSelect.value, currentWorkspaceView()));
 });
 
 addProjectBtn.addEventListener("click", function () {
   closeProjectMenu();
+  openProjectModal("add");
+});
+
+dashAddProjectBtn.addEventListener("click", function () {
   openProjectModal("add");
 });
 
@@ -1164,9 +2112,19 @@ deleteProjectBtn.addEventListener("click", function () {
     })
     .then(function (snapshotTasks) {
       closeTaskModal();
-      return loadApp().then(function () {
-        offerUndo("プロジェクトを削除しました。", function () {
-          return restoreDeletedProject(snapshotId, snapshotName, snapshotTasks);
+      return api("/api/projects").then(function (data) {
+        projects = Array.isArray(data.projects) ? data.projects : [];
+        if (!projects.length) {
+          navigate("/");
+          return;
+        }
+        currentProjectId = projects[0].id;
+        persistProjectId();
+        history.replaceState({}, "", projectPath(currentProjectId, currentWorkspaceView()));
+        return loadApp().then(function () {
+          offerUndo("プロジェクトを削除しました。", function () {
+            return restoreDeletedProject(snapshotId, snapshotName, snapshotTasks);
+          });
         });
       });
     })
@@ -1195,14 +2153,22 @@ projectForm.addEventListener("submit", function (event) {
     .then(function (project) {
       closeProjectModal();
       if (!editingId && project && project.id) {
-        currentProjectId = project.id;
-        persistProjectId();
+        navigate(projectPath(project.id));
+        return;
       }
-      return loadApp(editingId ? "プロジェクト名を変更しました。" : "プロジェクトを追加しました。");
+      if (isDashboard()) {
+        return loadDashboard("プロジェクト名を変更しました。");
+      }
+      return loadApp("プロジェクト名を変更しました。");
     })
     .catch(function (error) {
       console.error(error);
-      setStatus("保存に失敗しました: " + error.message, "error");
+      var text = "保存に失敗しました: " + error.message;
+      if (isDashboard()) {
+        setDashStatus(text, "error");
+      } else {
+        setStatus(text, "error");
+      }
     });
 });
 
@@ -1247,19 +2213,17 @@ cdTrigger.addEventListener("click", function () {
 });
 
 document.addEventListener("click", function (event) {
-  if (!cdDropdown.contains(event.target)) {
+  var nav = event.target.closest("a[data-nav]");
+  if (nav && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    navigate(nav.getAttribute("href"));
+  }
+  if (cdDropdown && !cdDropdown.contains(event.target)) {
     closeDepPanel();
   }
   if (!event.target.closest(".project-menu")) {
     closeProjectMenu();
   }
-});
-
-toggleTableBtn.addEventListener("click", function () {
-  var open = tableWrap.hidden;
-  tableWrap.hidden = !open;
-  toggleTableBtn.setAttribute("aria-expanded", String(open));
-  toggleTableBtn.textContent = open ? "隠す" : "表示";
 });
 
 undoBtn.addEventListener("click", function () {
@@ -1381,9 +2345,9 @@ ganttGutter.addEventListener("click", function (event) {
     });
 });
 
-loadApp("タスクバーをドラッグして日程を、ハンドルで進捗を変えられます。変更は保存されます。").catch(function (error) {
-  console.error("ガントチャートのタスク取得に失敗しました:", error);
-  loadingElement.hidden = true;
-  setStatus("タスクを読み込めませんでした。サーバーが起動しているか確認してください。", "error");
+window.addEventListener("popstate", function () {
+  boot();
 });
+
+boot();
 

@@ -3,17 +3,62 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>日程管理ガントチャート</title>
+  <title>日程管理</title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@1.2.2/dist/frappe-gantt.css">
   <script src="https://cdn.jsdelivr.net/npm/frappe-gantt@1.2.2/dist/frappe-gantt.umd.js"></script>
 </head>
 <body>
-  <main class="gantt-demo">
-    <div class="page-intro">
-      <h1>日程管理ガントチャート</h1>
-      <p class="lede">プロジェクトごとにタスクの期間・進捗・依存関係を一覧し、ドラッグした内容はサーバーに保存します。</p>
+  <main id="page-dashboard" class="dash-page" hidden>
+    <header class="app-bar">
+      <h1>日程管理</h1>
+      <button type="button" class="add-task-btn" id="dash-add-project-btn">プロジェクトを追加</button>
+    </header>
+    <p class="today-label" id="dash-today-label"></p>
+    <p id="dash-status" role="status" aria-live="polite"></p>
+
+    <div id="dash-empty" hidden>
+      <p class="dash-empty-copy">プロジェクトを追加すると、工程が見えるようになります。</p>
     </div>
+
+    <div id="dash-content" hidden>
+      <section class="summary" aria-label="全体の状況">
+        <dl class="summary-item">
+          <dt>プロジェクト</dt>
+          <dd id="dash-count-projects">0</dd>
+        </dl>
+        <dl class="summary-item is-overdue">
+          <dt>遅延</dt>
+          <dd id="dash-count-overdue">0</dd>
+        </dl>
+        <dl class="summary-item">
+          <dt>今日かかっている</dt>
+          <dd id="dash-count-today">0</dd>
+        </dl>
+      </section>
+
+      <section class="section" aria-labelledby="today-heading">
+        <h2 id="today-heading">今日やること</h2>
+        <p class="empty-note" id="dash-today-empty" hidden>今日かかるタスクと遅延はありません。</p>
+        <ul class="today-list" id="dash-today-list"></ul>
+      </section>
+
+      <section class="section" aria-labelledby="projects-heading">
+        <h2 id="projects-heading">プロジェクト</h2>
+        <ul class="project-list" id="dash-project-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <main id="page-gantt" class="gantt-demo" data-workspace-view="gantt" data-timeline="closed" hidden>
+    <nav class="breadcrumb" aria-label="パンくず">
+      <div class="breadcrumb-path">
+        <a href="/" data-nav>日程管理</a>
+        <span class="breadcrumb-sep" aria-hidden="true">/</span>
+        <span id="gantt-project-name"></span>
+      </div>
+      <button type="button" class="timeline-toggle" id="timeline-toggle" aria-pressed="false" aria-expanded="false" aria-controls="timeline-pane">タイムライン</button>
+    </nav>
 
     <div class="project-bar">
       <label class="project-select-label" for="project-select">プロジェクト</label>
@@ -30,7 +75,12 @@
 
     <div class="toolbar">
       <div class="toolbar-view">
-        <div class="view-controls" aria-label="表示単位を切り替える">
+        <div class="view-controls" aria-label="画面を切り替える">
+          <button type="button" data-workspace-view="gantt" aria-pressed="true">ガント</button>
+          <button type="button" data-workspace-view="calendar" aria-pressed="false">カレンダー</button>
+          <button type="button" data-workspace-view="tasks" aria-pressed="false">タスク</button>
+        </div>
+        <div class="view-controls" id="gantt-mode-controls" aria-label="表示単位を切り替える">
           <button type="button" data-view-mode="Day" aria-pressed="false">日</button>
           <button type="button" data-view-mode="Week" aria-pressed="true">週</button>
           <button type="button" data-view-mode="Month" aria-pressed="false">月</button>
@@ -40,96 +90,57 @@
       <button type="button" class="add-task-btn" id="open-add-modal">タスクを追加</button>
     </div>
 
-    <div class="gantt-board">
+    <div class="workspace-split">
+    <div class="workspace-main">
+    <div class="gantt-board" id="gantt-board">
       <div class="gantt-gutter" id="gantt-gutter" aria-label="行の追加"></div>
       <div class="gantt-scroll" tabindex="0" aria-label="日程管理ガントチャート">
         <p id="loading">タスクを読み込んでいます…</p>
         <div id="gantt-chart" aria-busy="true"></div>
       </div>
     </div>
-    <div class="status-row">
-      <p id="status" role="status" aria-live="polite"></p>
-      <button type="button" id="undo-btn" hidden>元に戻す</button>
+
+    <div class="calendar-board" id="calendar-board">
+      <div class="cal-wrapper">
+        <div class="cal-header">
+          <div class="cal-nav">
+            <button type="button" class="cal-nav-btn" id="cal-prev" aria-label="前月">‹</button>
+            <div class="cal-title">
+              <span id="cal-year"></span>年
+              <span id="cal-month"></span>月
+            </div>
+            <button type="button" class="cal-nav-btn" id="cal-next" aria-label="次月">›</button>
+          </div>
+          <button type="button" class="cal-today-btn" id="cal-today">今月</button>
+        </div>
+        <div class="cal-grid-view" id="cal-grid-view">
+          <div class="cal-weekdays">
+            <div class="cal-weekday cal-weekday--sun">日</div>
+            <div class="cal-weekday">月</div>
+            <div class="cal-weekday">火</div>
+            <div class="cal-weekday">水</div>
+            <div class="cal-weekday">木</div>
+            <div class="cal-weekday">金</div>
+            <div class="cal-weekday cal-weekday--sat">土</div>
+          </div>
+          <div class="cal-grid" id="cal-grid"></div>
+        </div>
+        <div class="cal-list-view" id="cal-list-view">
+          <div class="cal-list" id="cal-list"></div>
+        </div>
+      </div>
     </div>
 
-    <dialog id="project-modal" aria-labelledby="project-form-heading">
-      <div class="task-modal-inner">
-        <button type="button" class="modal-close-btn" id="project-modal-close-btn" aria-label="閉じる">×</button>
-        <h2 id="project-form-heading">プロジェクトを追加</h2>
-        <form id="project-form">
-          <input type="hidden" id="project-edit-id" name="id">
-          <label>
-            名前
-            <input type="text" id="project-name" name="name" required maxlength="80">
-          </label>
-          <div class="form-actions">
-            <button type="button" id="project-cancel-btn">キャンセル</button>
-            <button type="submit" id="project-save-btn">追加</button>
-          </div>
-        </form>
-      </div>
-    </dialog>
-
-    <dialog id="task-modal" aria-labelledby="form-heading">
-      <div class="task-modal-inner">
-        <button type="button" class="modal-close-btn" id="modal-close-btn" aria-label="閉じる">×</button>
-        <h2 id="form-heading">タスクを追加</h2>
-        <form id="task-form">
-          <input type="hidden" id="task-id" name="id">
-          <label>
-            名前
-            <input type="text" id="task-name" name="name" required maxlength="80">
-          </label>
-          <label>
-            開始日
-            <input type="date" id="task-start" name="start" required>
-          </label>
-          <label>
-            終了日
-            <input type="date" id="task-end" name="end" required>
-          </label>
-          <label>
-            進捗 (%)
-            <input type="number" id="task-progress" name="progress" min="0" max="100" value="0" required>
-          </label>
-          <div class="deps-field">
-            <p class="cd-label" id="deps-label">依存先（先行タスク）</p>
-            <div class="cd-dropdown" id="cd-dropdown">
-              <button type="button" class="cd-trigger" id="cd-trigger" aria-haspopup="true" aria-expanded="false" aria-labelledby="deps-label">
-                <span id="cd-trigger-text">選択してください</span>
-                <span class="cd-arrow" aria-hidden="true">▼</span>
-              </button>
-              <div class="cd-panel" id="cd-panel" hidden>
-                <ul class="cd-list" id="cd-list" role="listbox" aria-multiselectable="true" aria-label="先行タスク"></ul>
-              </div>
-            </div>
-            <div class="cd-result" id="cd-result">
-              <p class="cd-result-label">選択された依存先</p>
-              <div class="cd-result-body" id="cd-result-body" aria-live="polite">
-                <span class="cd-empty">なし</span>
-              </div>
-            </div>
-          </div>
-          <div class="form-actions">
-            <button type="button" id="cancel-button">キャンセル</button>
-            <button type="submit" id="save-button">追加</button>
-          </div>
-        </form>
-      </div>
-    </dialog>
-
-    <section class="panel" aria-labelledby="list-heading">
-      <div class="panel-heading">
-        <h2 id="list-heading">タスク一覧</h2>
-        <button type="button" id="toggle-table-btn" aria-expanded="false">表示</button>
-      </div>
-      <div class="table-wrap" id="task-table-wrap" hidden>
+    <div class="task-board" id="task-board">
+      <p class="gantt-empty" id="task-empty" hidden>このプロジェクトにはまだタスクがありません。「タスクを追加」で登録してください。</p>
+      <div class="task-table-wrap" id="task-table-wrap">
         <table>
           <thead>
             <tr>
               <th>名前</th>
               <th>開始</th>
               <th>終了</th>
+              <th>状態</th>
               <th>進捗</th>
               <th>依存先</th>
               <th></th>
@@ -138,8 +149,96 @@
           <tbody id="task-table-body"></tbody>
         </table>
       </div>
-    </section>
+    </div>
+    </div>
+    <aside class="timeline-pane" id="timeline-pane" aria-label="時系列">
+      <h2 class="tl-title">時系列</h2>
+      <p class="tl-empty" id="timeline-empty" hidden>タスクを追加すると、時系列が見えるようになります。</p>
+      <div class="tl-stream" id="timeline-stream"></div>
+    </aside>
+    </div>
+    <div class="status-row">
+      <p id="status" role="status" aria-live="polite"></p>
+      <button type="button" id="undo-btn" hidden>元に戻す</button>
+    </div>
   </main>
+
+  <div class="cal-overlay" id="cal-overlay" aria-hidden="true">
+    <div class="cal-dialog" id="cal-dialog" role="dialog" aria-modal="true" aria-labelledby="cal-dialog-title">
+      <div class="cal-dialog-header">
+        <h3 class="cal-dialog-title" id="cal-dialog-title"></h3>
+        <button type="button" class="cal-dialog-close" id="cal-dialog-close" aria-label="閉じる">×</button>
+      </div>
+      <ul class="cal-dialog-events" id="cal-dialog-events"></ul>
+    </div>
+  </div>
+
+  <dialog id="project-modal" aria-labelledby="project-form-heading">
+    <div class="task-modal-inner">
+      <button type="button" class="modal-close-btn" id="project-modal-close-btn" aria-label="閉じる">×</button>
+      <h2 id="project-form-heading">プロジェクトを追加</h2>
+      <form id="project-form">
+        <input type="hidden" id="project-edit-id" name="id">
+        <label>
+          名前
+          <input type="text" id="project-name" name="name" required maxlength="80">
+        </label>
+        <div class="form-actions">
+          <button type="button" id="project-cancel-btn">キャンセル</button>
+          <button type="submit" id="project-save-btn">追加</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="task-modal" aria-labelledby="form-heading">
+    <div class="task-modal-inner">
+      <button type="button" class="modal-close-btn" id="modal-close-btn" aria-label="閉じる">×</button>
+      <h2 id="form-heading">タスクを追加</h2>
+      <form id="task-form">
+        <input type="hidden" id="task-id" name="id">
+        <label>
+          名前
+          <input type="text" id="task-name" name="name" required maxlength="80">
+        </label>
+        <label>
+          開始日
+          <input type="date" id="task-start" name="start" required>
+        </label>
+        <label>
+          終了日
+          <input type="date" id="task-end" name="end" required>
+        </label>
+        <label>
+          <span class="field-label-row">進捗 (%) <span class="tbl-status" id="task-status-preview" data-status="未着手">未着手</span></span>
+          <input type="number" id="task-progress" name="progress" min="0" max="100" value="0" required>
+        </label>
+        <div class="deps-field">
+          <p class="cd-label" id="deps-label">依存先（先行タスク）</p>
+          <div class="cd-dropdown" id="cd-dropdown">
+            <button type="button" class="cd-trigger" id="cd-trigger" aria-haspopup="true" aria-expanded="false" aria-labelledby="deps-label">
+              <span id="cd-trigger-text">選択してください</span>
+              <span class="cd-arrow" aria-hidden="true">▼</span>
+            </button>
+            <div class="cd-panel" id="cd-panel" hidden>
+              <ul class="cd-list" id="cd-list" role="listbox" aria-multiselectable="true" aria-label="先行タスク"></ul>
+            </div>
+          </div>
+          <div class="cd-result" id="cd-result">
+            <p class="cd-result-label">選択された依存先</p>
+            <div class="cd-result-body" id="cd-result-body" aria-live="polite">
+              <span class="cd-empty">なし</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="button" id="cancel-button">キャンセル</button>
+          <button type="submit" id="save-button">追加</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
   <script src="/static/script.js"></script>
 </body>
 </html>
