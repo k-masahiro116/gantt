@@ -2,22 +2,28 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import threading
 import uuid
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
 
 ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "data" / "tasks.json"
+EXAMPLE_PATH = ROOT / "data" / "tasks.example.json"
+BACKUP_DIR = ROOT / "data" / "backups"
+BACKUP_KEEP = 10
 STATIC_DIR = ROOT / "static"
 
 app = Flask(__name__, static_folder=str(STATIC_DIR), static_url_path="/static")
 _lock = threading.Lock()
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
-TASK_FIELDS = ("id", "name", "start", "end", "progress", "dependencies", "row_type")
+DEFAULT_PROJECT_ID = "site-launch"
+DEFAULT_PROJECT_NAME = "サイト公開プロジェクト"
+NAME_MAX_LEN = 80
 
 
 class ApiError(Exception):
@@ -67,6 +73,15 @@ def parse_index(value: object, length: int) -> int | None:
     return max(0, min(index, length))
 
 
+def parse_name(value: object, field: str = "name") -> str:
+    name = str(value or "").strip()
+    if not name:
+        raise ApiError(f"{field} は必須です")
+    if len(name) > NAME_MAX_LEN:
+        raise ApiError(f"{field} は {NAME_MAX_LEN} 文字以内にしてください")
+    return name
+
+
 def is_spacer(task: dict) -> bool:
     return task.get("row_type", "task") == "spacer"
 
@@ -98,25 +113,121 @@ def parse_progress(value: object) -> int:
     return progress
 
 
-def slug_id(name: str) -> str:
+def slug_id(name: str, prefix: str = "task") -> str:
     ascii_parts = re.findall(r"[a-z0-9]+", name.lower())
     base = "-".join(ascii_parts)[:40]
     suffix = uuid.uuid4().hex[:8]
-    return f"{base}-{suffix}" if base else f"task-{suffix}"
+    return f"{base}-{suffix}" if base else f"{prefix}-{suffix}"
+
+
+def public_task(task: dict) -> dict:
+    return {
+        "id": task["id"],
+        "name": task["name"],
+        "start": task["start"],
+        "end": task["end"],
+        "progress": task["progress"],
+        "dependencies": task["dependencies"],
+        "row_type": task.get("row_type", "task"),
+    }
+
+
+def public_project(project: dict) -> dict:
+    tasks = project.get("tasks") if isinstance(project.get("tasks"), list) else []
+    return {
+        "id": project["id"],
+        "name": project["name"],
+        "task_count": len(tasks),
+    }
+
+
+def all_task_ids(payload: dict) -> set[str]:
+    ids: set[str] = set()
+    for project in payload["projects"]:
+        for task in project.get("tasks", []):
+            ids.add(task["id"])
+    return ids
+
+
+def find_project(payload: dict, project_id: str) -> dict | None:
+    return next((project for project in payload["projects"] if project["id"] == project_id), None)
+
+
+def find_task_location(payload: dict, task_id: str) -> tuple[dict | None, dict | None]:
+    for project in payload["projects"]:
+        for task in project.get("tasks", []):
+            if task["id"] == task_id:
+                return project, task
+    return None, None
+
+
+def normalize_payload(payload: dict) -> dict:
+    if isinstance(payload.get("projects"), list):
+        projects = []
+        seen_ids: set[str] = set()
+        for raw in payload["projects"]:
+            if not isinstance(raw, dict):
+                continue
+            project_id = str(raw.get("id") or "").strip()
+            name = str(raw.get("name") or "").strip() or "無題のプロジェクト"
+            tasks = raw.get("tasks") if isinstance(raw.get("tasks"), list) else []
+            if not project_id or not ID_RE.fullmatch(project_id):
+                project_id = slug_id(name, "project")
+            while project_id in seen_ids:
+                project_id = slug_id(name, "project")
+            seen_ids.add(project_id)
+            projects.append({"id": project_id, "name": name, "tasks": tasks})
+        return {"projects": projects}
+
+    tasks = payload.get("tasks") if isinstance(payload.get("tasks"), list) else []
+    return {
+        "projects": [
+            {
+                "id": DEFAULT_PROJECT_ID,
+                "name": DEFAULT_PROJECT_NAME,
+                "tasks": tasks,
+            }
+        ]
+    }
+
+
+def seed_data_file() -> None:
+    if DATA_PATH.exists() or not EXAMPLE_PATH.exists():
+        return
+    DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(EXAMPLE_PATH, DATA_PATH)
+
+
+def rotate_backup() -> None:
+    if not DATA_PATH.exists():
+        return
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    dest = BACKUP_DIR / f"tasks-{stamp}.json"
+    suffix = 1
+    while dest.exists():
+        dest = BACKUP_DIR / f"tasks-{stamp}-{suffix}.json"
+        suffix += 1
+    shutil.copy2(DATA_PATH, dest)
+    backups = sorted(BACKUP_DIR.glob("tasks-*.json"), key=lambda path: path.name, reverse=True)
+    for old in backups[BACKUP_KEEP:]:
+        old.unlink(missing_ok=True)
 
 
 def load_payload() -> dict:
+    seed_data_file()
     if not DATA_PATH.exists():
-        return {"tasks": []}
+        return {"projects": []}
     with DATA_PATH.open(encoding="utf-8") as handle:
         payload = json.load(handle)
-    if not isinstance(payload, dict) or not isinstance(payload.get("tasks"), list):
+    if not isinstance(payload, dict):
         raise ApiError("tasks.json の形式が正しくありません", 500)
-    return payload
+    return normalize_payload(payload)
 
 
 def save_payload(payload: dict) -> None:
     DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
+    rotate_backup()
     tmp_path = DATA_PATH.with_suffix(".json.tmp")
     with tmp_path.open("w", encoding="utf-8") as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=2)
@@ -124,8 +235,17 @@ def save_payload(payload: dict) -> None:
     tmp_path.replace(DATA_PATH)
 
 
-def find_task(tasks: list[dict], task_id: str) -> dict | None:
-    return next((task for task in tasks if task["id"] == task_id), None)
+def resolve_project_id(payload: dict, requested: object) -> str:
+    project_id = str(requested or "").strip()
+    if project_id:
+        if find_project(payload, project_id) is None:
+            raise ApiError("プロジェクトが見つかりません", 404)
+        return project_id
+    if len(payload["projects"]) == 1:
+        return payload["projects"][0]["id"]
+    if not payload["projects"]:
+        raise ApiError("先にプロジェクトを追加してください")
+    raise ApiError("project_id を指定してください")
 
 
 def has_cycle(tasks: list[dict]) -> bool:
@@ -172,10 +292,7 @@ def normalize_task(raw: dict, *, task_id: str, tasks: list[dict]) -> dict:
             "row_type": "spacer",
         }
 
-    name = str(raw.get("name") or "").strip()
-    if not name:
-        raise ApiError("name は必須です")
-
+    name = parse_name(raw.get("name"))
     start = parse_date(raw.get("start"), "start")
     end = parse_date(raw.get("end"), "end")
     if end < start:
@@ -192,18 +309,6 @@ def normalize_task(raw: dict, *, task_id: str, tasks: list[dict]) -> dict:
     }
 
 
-def public_task(task: dict) -> dict:
-    return {
-        "id": task["id"],
-        "name": task["name"],
-        "start": task["start"],
-        "end": task["end"],
-        "progress": task["progress"],
-        "dependencies": task["dependencies"],
-        "row_type": task.get("row_type", "task"),
-    }
-
-
 @app.errorhandler(ApiError)
 def handle_api_error(error: ApiError):
     return jsonify({"error": error.message}), error.status
@@ -214,11 +319,89 @@ def index():
     return send_from_directory(STATIC_DIR, "index.html")
 
 
+@app.get("/api/projects")
+def list_projects():
+    with _lock:
+        payload = load_payload()
+    return jsonify({"projects": [public_project(project) for project in payload["projects"]]})
+
+
+@app.post("/api/projects")
+def create_project():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise ApiError("JSON オブジェクトを送信してください")
+
+    name = parse_name(body.get("name"))
+    requested_id = str(body.get("id") or "").strip()
+    if requested_id and not ID_RE.fullmatch(requested_id):
+        raise ApiError("id は英数字、ハイフン、アンダースコアのみ使えます")
+
+    with _lock:
+        payload = load_payload()
+        existing_ids = {project["id"] for project in payload["projects"]}
+        if requested_id:
+            if requested_id in existing_ids:
+                raise ApiError("同じ id のプロジェクトが既にあります", 409)
+            project_id = requested_id
+        else:
+            project_id = slug_id(name, "project")
+            while project_id in existing_ids:
+                project_id = slug_id(name, "project")
+        project = {"id": project_id, "name": name, "tasks": []}
+        payload["projects"].append(project)
+        save_payload(payload)
+
+    return jsonify(public_project(project)), 201
+
+
+@app.patch("/api/projects/<project_id>")
+def update_project(project_id: str):
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise ApiError("JSON オブジェクトを送信してください")
+    if "id" in body and str(body["id"]) != project_id:
+        raise ApiError("id は変更できません")
+
+    with _lock:
+        payload = load_payload()
+        project = find_project(payload, project_id)
+        if project is None:
+            raise ApiError("プロジェクトが見つかりません", 404)
+        if "name" in body:
+            project["name"] = parse_name(body.get("name"))
+        save_payload(payload)
+
+    return jsonify(public_project(project))
+
+
+@app.delete("/api/projects/<project_id>")
+def delete_project(project_id: str):
+    with _lock:
+        payload = load_payload()
+        project = find_project(payload, project_id)
+        if project is None:
+            raise ApiError("プロジェクトが見つかりません", 404)
+        payload["projects"] = [item for item in payload["projects"] if item["id"] != project_id]
+        save_payload(payload)
+
+    return ("", 204)
+
+
 @app.get("/api/tasks")
 def list_tasks():
     with _lock:
         payload = load_payload()
-    return jsonify({"tasks": [public_task(task) for task in payload["tasks"]]})
+        project_id = resolve_project_id(payload, request.args.get("project_id"))
+        project = find_project(payload, project_id)
+        assert project is not None
+        tasks = project["tasks"]
+    return jsonify(
+        {
+            "project_id": project_id,
+            "tasks": [public_task(task) for task in tasks],
+        }
+    )
 
 
 @app.post("/api/tasks")
@@ -233,8 +416,11 @@ def create_task():
 
     with _lock:
         payload = load_payload()
-        tasks = payload["tasks"]
-        existing_ids = {task["id"] for task in tasks}
+        project_id = resolve_project_id(payload, body.get("project_id"))
+        project = find_project(payload, project_id)
+        assert project is not None
+        tasks = project["tasks"]
+        existing_ids = all_task_ids(payload)
 
         if requested_id:
             if requested_id in existing_ids:
@@ -273,8 +459,8 @@ def update_task(task_id: str):
 
     with _lock:
         payload = load_payload()
-        current = find_task(payload["tasks"], task_id)
-        if current is None:
+        project, current = find_task_location(payload, task_id)
+        if project is None or current is None:
             raise ApiError("タスクが見つかりません", 404)
 
         merged = dict(current)
@@ -282,8 +468,8 @@ def update_task(task_id: str):
             if field in body:
                 merged[field] = body[field]
 
-        updated = normalize_task(merged, task_id=task_id, tasks=payload["tasks"])
-        others = [task for task in payload["tasks"] if task["id"] != task_id]
+        updated = normalize_task(merged, task_id=task_id, tasks=project["tasks"])
+        others = [task for task in project["tasks"] if task["id"] != task_id]
         if not is_spacer(updated):
             validate_dependencies(
                 task_id,
@@ -294,9 +480,16 @@ def update_task(task_id: str):
         if has_cycle(next_tasks):
             raise ApiError("依存関係が循環しています")
 
-        payload["tasks"] = [
-            updated if task["id"] == task_id else task for task in payload["tasks"]
-        ]
+        if "index" in body:
+            dest = parse_index(body.get("index"), len(others))
+            if dest is None:
+                dest = len(others)
+            others.insert(dest, updated)
+            project["tasks"] = others
+        else:
+            project["tasks"] = [
+                updated if task["id"] == task_id else task for task in project["tasks"]
+            ]
         save_payload(payload)
 
     return jsonify(public_task(updated))
@@ -306,18 +499,19 @@ def update_task(task_id: str):
 def delete_task(task_id: str):
     with _lock:
         payload = load_payload()
-        if find_task(payload["tasks"], task_id) is None:
+        project, current = find_task_location(payload, task_id)
+        if project is None or current is None:
             raise ApiError("タスクが見つかりません", 404)
 
         remaining = []
-        for task in payload["tasks"]:
+        for task in project["tasks"]:
             if task["id"] == task_id:
                 continue
             deps = [dep for dep in parse_dependencies(task["dependencies"]) if dep != task_id]
             task = dict(task)
             task["dependencies"] = join_dependencies(deps)
             remaining.append(task)
-        payload["tasks"] = remaining
+        project["tasks"] = remaining
         save_payload(payload)
 
     return ("", 204)

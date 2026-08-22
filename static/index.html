@@ -10,14 +10,32 @@
 </head>
 <body>
   <main class="gantt-demo">
-    <h1>日程管理ガントチャート</h1>
-    <p class="lede">タスクの期間・進捗・依存関係を一覧し、ドラッグした内容はサーバーに保存します。</p>
+    <div class="page-intro">
+      <h1>日程管理ガントチャート</h1>
+      <p class="lede">プロジェクトごとにタスクの期間・進捗・依存関係を一覧し、ドラッグした内容はサーバーに保存します。</p>
+    </div>
+
+    <div class="project-bar">
+      <label class="project-select-label" for="project-select">プロジェクト</label>
+      <select id="project-select"></select>
+      <button type="button" id="add-project-btn">追加</button>
+      <div class="project-menu">
+        <button type="button" id="project-menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="プロジェクトの操作">…</button>
+        <div class="project-menu-panel" id="project-menu-panel" hidden>
+          <button type="button" id="rename-project-btn">名前を変更</button>
+          <button type="button" id="delete-project-btn" class="is-danger">削除</button>
+        </div>
+      </div>
+    </div>
 
     <div class="toolbar">
-      <div class="view-controls" aria-label="表示単位を切り替える">
-        <button type="button" data-view-mode="Day" aria-pressed="false">Day</button>
-        <button type="button" data-view-mode="Week" aria-pressed="true">Week</button>
-        <button type="button" data-view-mode="Month" aria-pressed="false">Month</button>
+      <div class="toolbar-view">
+        <div class="view-controls" aria-label="表示単位を切り替える">
+          <button type="button" data-view-mode="Day" aria-pressed="false">日</button>
+          <button type="button" data-view-mode="Week" aria-pressed="true">週</button>
+          <button type="button" data-view-mode="Month" aria-pressed="false">月</button>
+        </div>
+        <button type="button" class="today-btn" id="scroll-today-btn" disabled>今日へ</button>
       </div>
       <button type="button" class="add-task-btn" id="open-add-modal">タスクを追加</button>
     </div>
@@ -29,7 +47,28 @@
         <div id="gantt-chart" aria-busy="true"></div>
       </div>
     </div>
-    <p id="status" role="status" aria-live="polite"></p>
+    <div class="status-row">
+      <p id="status" role="status" aria-live="polite"></p>
+      <button type="button" id="undo-btn" hidden>元に戻す</button>
+    </div>
+
+    <dialog id="project-modal" aria-labelledby="project-form-heading">
+      <div class="task-modal-inner">
+        <button type="button" class="modal-close-btn" id="project-modal-close-btn" aria-label="閉じる">×</button>
+        <h2 id="project-form-heading">プロジェクトを追加</h2>
+        <form id="project-form">
+          <input type="hidden" id="project-edit-id" name="id">
+          <label>
+            名前
+            <input type="text" id="project-name" name="name" required maxlength="80">
+          </label>
+          <div class="form-actions">
+            <button type="button" id="project-cancel-btn">キャンセル</button>
+            <button type="submit" id="project-save-btn">追加</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
 
     <dialog id="task-modal" aria-labelledby="form-heading">
       <div class="task-modal-inner">
@@ -62,9 +101,6 @@
               </button>
               <div class="cd-panel" id="cd-panel" hidden>
                 <ul class="cd-list" id="cd-list" role="listbox" aria-multiselectable="true" aria-label="先行タスク"></ul>
-                <div class="cd-panel-footer">
-                  <button type="button" class="cd-confirm-btn" id="cd-confirm-btn">決定</button>
-                </div>
               </div>
             </div>
             <div class="cd-result" id="cd-result">
@@ -83,8 +119,11 @@
     </dialog>
 
     <section class="panel" aria-labelledby="list-heading">
-      <h2 id="list-heading">タスク一覧</h2>
-      <div class="table-wrap">
+      <div class="panel-heading">
+        <h2 id="list-heading">タスク一覧</h2>
+        <button type="button" id="toggle-table-btn" aria-expanded="false">表示</button>
+      </div>
+      <div class="table-wrap" id="task-table-wrap" hidden>
         <table>
           <thead>
             <tr>

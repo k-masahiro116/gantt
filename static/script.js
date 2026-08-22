@@ -1,15 +1,23 @@
+var PROJECT_STORAGE_KEY = "gantt.projectId";
+var UNDO_MS = 15000;
+var PATCH_DEBOUNCE_MS = 250;
 var ganttInstance = null;
 var tasks = [];
+var projects = [];
+var currentProjectId = window.localStorage.getItem(PROJECT_STORAGE_KEY) || "";
 var selectedId = null;
 var chartElement = document.getElementById("gantt-chart");
 var loadingElement = document.getElementById("loading");
 var statusElement = document.getElementById("status");
+var undoBtn = document.getElementById("undo-btn");
 var viewButtons = Array.prototype.slice.call(document.querySelectorAll("[data-view-mode]"));
 var form = document.getElementById("task-form");
 var formHeading = document.getElementById("form-heading");
 var saveButton = document.getElementById("save-button");
 var cancelButton = document.getElementById("cancel-button");
 var tableBody = document.getElementById("task-table-body");
+var tableWrap = document.getElementById("task-table-wrap");
+var toggleTableBtn = document.getElementById("toggle-table-btn");
 var currentViewMode = "Week";
 var confirmedDepIds = [];
 var cdDropdown = document.getElementById("cd-dropdown");
@@ -17,22 +25,185 @@ var cdTrigger = document.getElementById("cd-trigger");
 var cdTriggerText = document.getElementById("cd-trigger-text");
 var cdPanel = document.getElementById("cd-panel");
 var cdList = document.getElementById("cd-list");
-var cdConfirmBtn = document.getElementById("cd-confirm-btn");
 var cdResultBody = document.getElementById("cd-result-body");
 var taskModal = document.getElementById("task-modal");
 var openAddModalBtn = document.getElementById("open-add-modal");
 var modalCloseBtn = document.getElementById("modal-close-btn");
+var scrollTodayBtn = document.getElementById("scroll-today-btn");
+var projectSelect = document.getElementById("project-select");
+var addProjectBtn = document.getElementById("add-project-btn");
+var projectMenuBtn = document.getElementById("project-menu-btn");
+var projectMenuPanel = document.getElementById("project-menu-panel");
+var renameProjectBtn = document.getElementById("rename-project-btn");
+var deleteProjectBtn = document.getElementById("delete-project-btn");
+var projectModal = document.getElementById("project-modal");
+var projectForm = document.getElementById("project-form");
+var projectFormHeading = document.getElementById("project-form-heading");
+var projectEditId = document.getElementById("project-edit-id");
+var projectNameInput = document.getElementById("project-name");
+var projectSaveBtn = document.getElementById("project-save-btn");
+var projectCancelBtn = document.getElementById("project-cancel-btn");
+var projectModalCloseBtn = document.getElementById("project-modal-close-btn");
 var ganttGutter = document.getElementById("gantt-gutter");
 var GANTT_HEADER_HEIGHT = 85;
 var GANTT_BAR_HEIGHT = 30;
 var GANTT_PADDING = 18;
 var GANTT_ROW_HEIGHT = GANTT_BAR_HEIGHT + GANTT_PADDING;
-var LONG_PRESS_MS = 400;
 var DRAG_MOVE_PX = 8;
 var ganttPointerDownAt = 0;
 var ganttPointerX = 0;
 var ganttPointerY = 0;
 var ganttPointerMoved = false;
+var undoTimer = null;
+var undoRestore = null;
+var patchTimers = {};
+var pendingPatches = {};
+
+function setStatus(message, kind) {
+  statusElement.textContent = message || "";
+  statusElement.classList.remove("is-busy", "is-error");
+  if (kind === "busy") {
+    statusElement.classList.add("is-busy");
+  } else if (kind === "error") {
+    statusElement.classList.add("is-error");
+  }
+}
+
+function clearUndo() {
+  undoRestore = null;
+  if (undoTimer) {
+    window.clearTimeout(undoTimer);
+    undoTimer = null;
+  }
+  undoBtn.hidden = true;
+}
+
+function offerUndo(message, restoreFn) {
+  undoRestore = restoreFn;
+  undoBtn.hidden = false;
+  setStatus(message);
+  if (undoTimer) {
+    window.clearTimeout(undoTimer);
+  }
+  undoTimer = window.setTimeout(function () {
+    clearUndo();
+  }, UNDO_MS);
+}
+
+function localToday() {
+  return formatDate(new Date());
+}
+
+function addDays(iso, days) {
+  var parts = String(iso || "").split("-").map(Number);
+  var date = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+  date.setDate(date.getDate() + days);
+  return formatDate(date);
+}
+
+function defaultTaskDates() {
+  var reals = realTasks();
+  if (reals.length) {
+    var lastEnd = reals.reduce(function (latest, task) {
+      return task.end > latest ? task.end : latest;
+    }, reals[0].end);
+    var start = addDays(lastEnd, 1);
+    return { start: start, end: addDays(start, 2) };
+  }
+  var today = localToday();
+  return { start: today, end: addDays(today, 2) };
+}
+
+function isOverdue(task) {
+  if (!task || isSpacer(task) || Number(task.progress) >= 100) {
+    return false;
+  }
+  return String(task.end) < localToday();
+}
+
+function currentProject() {
+  return projects.find(function (project) {
+    return project.id === currentProjectId;
+  }) || null;
+}
+
+function requireProject() {
+  if (!currentProjectId) {
+    setStatus("先にプロジェクトを追加してください。");
+    return false;
+  }
+  return true;
+}
+
+function persistProjectId() {
+  if (currentProjectId) {
+    window.localStorage.setItem(PROJECT_STORAGE_KEY, currentProjectId);
+  } else {
+    window.localStorage.removeItem(PROJECT_STORAGE_KEY);
+  }
+}
+
+function renderProjectSelect() {
+  var previous = currentProjectId;
+  projectSelect.innerHTML = "";
+  if (!projects.length) {
+    var empty = document.createElement("option");
+    empty.value = "";
+    empty.textContent = "プロジェクトがありません";
+    projectSelect.appendChild(empty);
+    projectSelect.disabled = true;
+    renameProjectBtn.disabled = true;
+    deleteProjectBtn.disabled = true;
+    projectMenuBtn.disabled = true;
+    openAddModalBtn.disabled = true;
+    currentProjectId = "";
+    persistProjectId();
+    return;
+  }
+  projects.forEach(function (project) {
+    var option = document.createElement("option");
+    option.value = project.id;
+    option.textContent = project.name;
+    projectSelect.appendChild(option);
+  });
+  if (!projects.some(function (project) { return project.id === previous; })) {
+    currentProjectId = projects[0].id;
+  }
+  projectSelect.value = currentProjectId;
+  projectSelect.disabled = false;
+  renameProjectBtn.disabled = false;
+  deleteProjectBtn.disabled = false;
+  projectMenuBtn.disabled = false;
+  openAddModalBtn.disabled = false;
+  persistProjectId();
+}
+
+function openProjectModal(mode, project) {
+  projectForm.reset();
+  if (mode === "rename" && project) {
+    projectEditId.value = project.id;
+    projectNameInput.value = project.name;
+    projectFormHeading.textContent = "プロジェクト名を変更";
+    projectSaveBtn.textContent = "更新";
+  } else {
+    projectEditId.value = "";
+    projectNameInput.value = "";
+    projectFormHeading.textContent = "プロジェクトを追加";
+    projectSaveBtn.textContent = "追加";
+  }
+  if (!projectModal.open) {
+    projectModal.showModal();
+  }
+  window.setTimeout(function () {
+    projectNameInput.focus();
+  }, 0);
+}
+
+function closeProjectModal() {
+  if (projectModal.open) {
+    projectModal.close();
+  }
+}
 
 function resetGanttPointerState() {
   ganttPointerDownAt = 0;
@@ -40,13 +211,7 @@ function resetGanttPointerState() {
 }
 
 function wasLongPressOrDrag() {
-  if (ganttPointerMoved) {
-    return true;
-  }
-  if (!ganttPointerDownAt) {
-    return false;
-  }
-  return Date.now() - ganttPointerDownAt >= LONG_PRESS_MS;
+  return ganttPointerMoved;
 }
 
 function bindGanttPressGuard(container) {
@@ -79,15 +244,6 @@ function bindGanttPressGuard(container) {
     },
     true
   );
-  container.addEventListener(
-    "pointerup",
-    function () {
-      if (ganttPointerDownAt && Date.now() - ganttPointerDownAt >= LONG_PRESS_MS) {
-        ganttPointerMoved = true;
-      }
-    },
-    true
-  );
   container.addEventListener("pointercancel", resetGanttPointerState, true);
 }
 
@@ -113,6 +269,8 @@ function toGanttTasks() {
     };
     if (isSpacer(task)) {
       item.custom_class = "is-spacer";
+    } else if (isOverdue(task)) {
+      item.custom_class = "is-overdue";
     }
     return item;
   });
@@ -165,12 +323,16 @@ function renderGutter() {
 }
 
 function insertSpacer(index) {
+  if (!requireProject()) {
+    return Promise.resolve();
+  }
   var anchor = realTasks()[0] || tasks[0];
   var day = anchor ? anchor.start : formatDate(new Date());
   return api("/api/tasks", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      project_id: currentProjectId,
       row_type: "spacer",
       name: "",
       start: day,
@@ -180,12 +342,12 @@ function insertSpacer(index) {
       index: index
     })
   })
-    .then(function () {
-      return loadTasks("空行を追加しました。");
+    .then(function (created) {
+      return loadTasks("空行を追加しました。", { focusId: created && created.id });
     })
     .catch(function (error) {
       console.error(error);
-      setStatus("空行の追加に失敗しました: " + error.message);
+      setStatus("空行の追加に失敗しました: " + error.message, "error");
     });
 }
 
@@ -259,6 +421,11 @@ function openDepPanel() {
 }
 
 function closeDepPanel() {
+  if (!cdPanel.hidden) {
+    confirmedDepIds = getCheckedDepIds();
+    updateTriggerText();
+    renderDepTags(confirmedDepIds);
+  }
   cdPanel.hidden = true;
   cdTrigger.setAttribute("aria-expanded", "false");
 }
@@ -267,7 +434,8 @@ function confirmDependencies() {
   confirmedDepIds = getCheckedDepIds();
   updateTriggerText();
   renderDepTags(confirmedDepIds);
-  closeDepPanel();
+  cdPanel.hidden = true;
+  cdTrigger.setAttribute("aria-expanded", "false");
 }
 
 function fillDependencySelect(excludeId) {
@@ -290,7 +458,11 @@ function fillDependencySelect(excludeId) {
       checkbox.type = "checkbox";
       checkbox.value = task.id;
       checkbox.checked = previously.indexOf(task.id) !== -1;
-      checkbox.addEventListener("change", updateTriggerText);
+      checkbox.addEventListener("change", function () {
+        confirmedDepIds = getCheckedDepIds();
+        updateTriggerText();
+        renderDepTags(confirmedDepIds);
+      });
       label.appendChild(checkbox);
       label.appendChild(document.createTextNode(" " + task.name));
       item.appendChild(label);
@@ -329,6 +501,9 @@ function resetForm() {
   selectedId = null;
   form.reset();
   document.getElementById("task-id").value = "";
+  var dates = defaultTaskDates();
+  document.getElementById("task-start").value = dates.start;
+  document.getElementById("task-end").value = dates.end;
   document.getElementById("task-progress").value = "0";
   formHeading.textContent = "タスクを追加";
   saveButton.textContent = "追加";
@@ -344,8 +519,8 @@ function startAddFromSpacer(task) {
   form.reset();
   document.getElementById("task-id").value = task.id;
   document.getElementById("task-name").value = "";
-  document.getElementById("task-start").value = "";
-  document.getElementById("task-end").value = "";
+  document.getElementById("task-start").value = task.start || defaultTaskDates().start;
+  document.getElementById("task-end").value = task.end || defaultTaskDates().end;
   document.getElementById("task-progress").value = "0";
   confirmedDepIds = [];
   fillDependencySelect(task.id);
@@ -448,43 +623,67 @@ function taskNameById(taskId) {
 
 function renderTable() {
   tableBody.innerHTML = "";
-  tasks.forEach(function (task) {
+  tasks.forEach(function (task, index) {
+    if (isSpacer(task)) {
+      return;
+    }
     var row = document.createElement("tr");
     var classes = [];
     if (task.id === selectedId) {
       classes.push("is-selected");
     }
-    if (isSpacer(task)) {
-      classes.push("is-spacer");
+    if (isOverdue(task)) {
+      classes.push("is-overdue");
     }
     row.className = classes.join(" ");
-    if (isSpacer(task)) {
-      row.dataset.id = task.id;
-      row.innerHTML =
-        '<td colspan="5">（空行）</td>' +
-        '<td class="task-row-actions">' +
-        '<button type="button" data-action="delete" data-id="' + escapeHtml(task.id) + '">削除</button>' +
-        "</td>";
-      tableBody.appendChild(row);
-      return;
-    }
     var depLabel = String(task.dependencies || "")
       .split(",")
       .filter(Boolean)
       .map(taskNameById)
       .join("、");
+    var overdueMark = isOverdue(task) ? '<span class="overdue-badge">遅延</span>' : "";
+    var upDisabled = index === 0 ? " disabled" : "";
+    var downDisabled = index === tasks.length - 1 ? " disabled" : "";
     row.innerHTML =
-      "<td>" + escapeHtml(task.name) + "</td>" +
+      "<td>" + escapeHtml(task.name) + overdueMark + "</td>" +
       "<td>" + escapeHtml(task.start) + "</td>" +
       "<td>" + escapeHtml(task.end) + "</td>" +
       "<td>" + escapeHtml(task.progress) + "%</td>" +
       "<td>" + escapeHtml(depLabel || "なし") + "</td>" +
       '<td class="task-row-actions">' +
+      '<button type="button" data-action="up" data-id="' + escapeHtml(task.id) + '"' + upDisabled + ">上へ</button>" +
+      '<button type="button" data-action="down" data-id="' + escapeHtml(task.id) + '"' + downDisabled + ">下へ</button>" +
       '<button type="button" data-action="edit" data-id="' + escapeHtml(task.id) + '">編集</button>' +
       '<button type="button" data-action="delete" data-id="' + escapeHtml(task.id) + '">削除</button>' +
       "</td>";
     tableBody.appendChild(row);
   });
+}
+
+function moveTask(taskId, delta) {
+  var index = tasks.findIndex(function (item) {
+    return item.id === taskId;
+  });
+  if (index < 0) {
+    return;
+  }
+  var next = index + delta;
+  if (next < 0 || next >= tasks.length) {
+    return;
+  }
+  setStatus("保存中…", "busy");
+  api("/api/tasks/" + encodeURIComponent(taskId), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ index: next })
+  })
+    .then(function () {
+      return loadTasks("並び順を保存しました。", { focusId: taskId });
+    })
+    .catch(function (error) {
+      console.error(error);
+      setStatus("並び替えに失敗しました: " + error.message, "error");
+    });
 }
 
 function ignoreVerticalWheelOnGantt(container) {
@@ -514,8 +713,113 @@ function ignoreVerticalWheelOnGantt(container) {
   );
 }
 
-function renderGantt() {
+function applyMonthDisplayRange(gantt) {
+  if (!gantt || !gantt.options || !Array.isArray(gantt.options.view_modes)) {
+    return;
+  }
+  gantt.options.infinite_padding = false;
+  gantt.options.view_modes.forEach(function (mode) {
+    if (mode.name === "Month") {
+      mode.padding = ["2y", "2y"];
+      mode.column_width = 140;
+    }
+  });
+}
+
+function renderEmptyGantt(message) {
+  ganttInstance = null;
+  chartElement.innerHTML = '<p class="gantt-empty">' + escapeHtml(message) + "</p>";
+  renderGutter();
+  scrollTodayBtn.disabled = true;
+}
+
+function getGanttScrollEl() {
+  var container = (ganttInstance && ganttInstance.$container) || chartElement.querySelector(".gantt-container");
+  var board = document.querySelector(".gantt-scroll");
+  var candidates = [container, board];
+  var index;
+  for (index = 0; index < candidates.length; index += 1) {
+    var el = candidates[index];
+    if (el && el.scrollWidth > el.clientWidth + 2) {
+      return el;
+    }
+  }
+  return container || board;
+}
+
+function captureScrollLeft() {
+  var el = getGanttScrollEl();
+  if (!el) {
+    return null;
+  }
+  var max = Math.max(el.scrollWidth - el.clientWidth, 1);
+  return {
+    left: el.scrollLeft,
+    ratio: el.scrollLeft / max
+  };
+}
+
+function scrollRowIntoView(taskId) {
+  var hit = chartElement.querySelector('[data-spacer-id="' + taskId + '"]');
+  var bar = chartElement.querySelector('.bar-wrapper[data-id="' + taskId + '"]');
+  var el = hit || bar;
+  if (el) {
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
+function applyScrollLeft(saved, focusId) {
+  window.requestAnimationFrame(function () {
+    window.requestAnimationFrame(function () {
+      if (focusId) {
+        scrollRowIntoView(focusId);
+        return;
+      }
+      var el = getGanttScrollEl();
+      if (!el || !saved) {
+        return;
+      }
+      var max = Math.max(el.scrollWidth - el.clientWidth, 0);
+      if (saved.ratio != null && max > 0) {
+        el.scrollLeft = saved.ratio * max;
+      } else {
+        el.scrollLeft = saved.left || 0;
+      }
+    });
+  });
+}
+
+function scrollGanttToToday() {
+  var container = getGanttScrollEl();
+  var highlight = chartElement.querySelector(".current-highlight");
+  if (!container || !highlight) {
+    setStatus("今日の列が見つかりません。", "error");
+    return;
+  }
+  var containerRect = container.getBoundingClientRect();
+  var highlightRect = highlight.getBoundingClientRect();
+  container.scrollLeft += highlightRect.left - containerRect.left - container.clientWidth / 2 + highlightRect.width / 2;
+  setStatus("今日の位置を表示しています。");
+}
+
+function decorateBars() {
+  Array.prototype.slice.call(chartElement.querySelectorAll(".bar-wrapper:not(.is-spacer)")).forEach(function (el) {
+    el.setAttribute("title", "ドラッグで日程、クリックで編集");
+  });
+}
+
+function renderGantt(options) {
+  options = options || {};
+  var savedScroll = captureScrollLeft();
   chartElement.innerHTML = "";
+  if (!currentProjectId) {
+    renderEmptyGantt("プロジェクトを追加すると、タスクを登録できます。");
+    return;
+  }
+  if (!tasks.length) {
+    renderEmptyGantt("このプロジェクトにはまだタスクがありません。「タスクを追加」か、左の + で空行を追加してください。");
+    return;
+  }
   var mount = document.createElement("div");
   mount.id = "gantt-chart-mount";
   chartElement.appendChild(mount);
@@ -529,6 +833,7 @@ function renderGantt() {
     upper_header_height: 45,
     lower_header_height: 30,
     container_height: "auto",
+    infinite_padding: false,
     readonly_dates: false,
     readonly_progress: false,
     on_date_change: function (task, start, end) {
@@ -576,11 +881,15 @@ function renderGantt() {
     }
   });
 
+  applyMonthDisplayRange(ganttInstance);
   var container = ganttInstance.$container || chartElement.querySelector(".gantt-container");
   ignoreVerticalWheelOnGantt(container);
   bindGanttPressGuard(container);
   renderGutter();
   renderSpacerHits();
+  decorateBars();
+  scrollTodayBtn.disabled = false;
+  applyScrollLeft(savedScroll, options.focusId);
 }
 
 function api(path, options) {
@@ -597,8 +906,20 @@ function api(path, options) {
   });
 }
 
-function loadTasks(message) {
-  return api("/api/tasks").then(function (data) {
+function loadTasks(message, options) {
+  options = options || {};
+  if (!currentProjectId) {
+    tasks = [];
+    renderTable();
+    renderGantt(options);
+    chartElement.setAttribute("aria-busy", "false");
+    loadingElement.hidden = true;
+    if (message) {
+      setStatus(message);
+    }
+    return Promise.resolve();
+  }
+  return api("/api/tasks?project_id=" + encodeURIComponent(currentProjectId)).then(function (data) {
     if (!Array.isArray(data.tasks)) {
       throw new Error("tasks配列が見つかりません");
     }
@@ -615,7 +936,7 @@ function loadTasks(message) {
       }
     }
     renderTable();
-    renderGantt();
+    renderGantt(options);
     chartElement.setAttribute("aria-busy", "false");
     loadingElement.hidden = true;
     if (message) {
@@ -624,42 +945,117 @@ function loadTasks(message) {
   });
 }
 
+function loadApp(message, options) {
+  return api("/api/projects").then(function (data) {
+    projects = Array.isArray(data.projects) ? data.projects : [];
+    renderProjectSelect();
+    return loadTasks(message, options);
+  });
+}
+
 function patchTask(taskId, body, successMessage) {
-  return api("/api/tasks/" + encodeURIComponent(taskId), {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  })
-    .then(function (updated) {
-      tasks = tasks.map(function (task) {
-        return task.id === updated.id ? updated : task;
-      });
-      renderTable();
-      setStatus(successMessage);
+  pendingPatches[taskId] = Object.assign({}, pendingPatches[taskId] || {}, body);
+  setStatus("保存中…", "busy");
+  if (patchTimers[taskId]) {
+    window.clearTimeout(patchTimers[taskId]);
+  }
+  patchTimers[taskId] = window.setTimeout(function () {
+    var payload = pendingPatches[taskId];
+    delete pendingPatches[taskId];
+    delete patchTimers[taskId];
+    api("/api/tasks/" + encodeURIComponent(taskId), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
     })
-    .catch(function (error) {
-      console.error(error);
-      setStatus("保存に失敗しました: " + error.message);
-      return loadTasks();
+      .then(function (updated) {
+        tasks = tasks.map(function (task) {
+          return task.id === updated.id ? updated : task;
+        });
+        renderTable();
+        setStatus(successMessage);
+      })
+      .catch(function (error) {
+        console.error(error);
+        setStatus("保存に失敗しました: " + error.message, "error");
+        return loadTasks();
+      });
+  }, PATCH_DEBOUNCE_MS);
+}
+
+function restoreDeletedTask(snapshot, index, projectId) {
+  return api("/api/tasks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({}, snapshot, {
+      project_id: projectId,
+      index: index
+    }))
+  }).then(function () {
+    return loadTasks(isSpacer(snapshot) ? "空行を元に戻しました。" : "タスクを元に戻しました。", {
+      focusId: snapshot.id
     });
+  });
+}
+
+function restoreDeletedProject(id, name, snapshotTasks) {
+  return api("/api/projects", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: id, name: name })
+  }).then(function () {
+    var chain = Promise.resolve();
+    snapshotTasks.forEach(function (task, index) {
+      chain = chain.then(function () {
+        return api("/api/tasks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Object.assign({}, task, {
+            project_id: id,
+            index: index
+          }))
+        });
+      });
+    });
+    return chain;
+  }).then(function () {
+    currentProjectId = id;
+    persistProjectId();
+    return loadApp("プロジェクトを元に戻しました。");
+  });
+}
+
+function closeProjectMenu() {
+  projectMenuPanel.hidden = true;
+  projectMenuBtn.setAttribute("aria-expanded", "false");
 }
 
 viewButtons.forEach(function (button) {
   button.addEventListener("click", function () {
-    if (!ganttInstance) {
-      return;
-    }
+    var saved = captureScrollLeft();
     currentViewMode = button.dataset.viewMode;
-    ganttInstance.change_view_mode(currentViewMode, true);
     viewButtons.forEach(function (item) {
       item.setAttribute("aria-pressed", String(item === button));
     });
-    setStatus(currentViewMode + "表示に切り替えました。");
+    if (ganttInstance) {
+      ganttInstance.change_view_mode(currentViewMode, false);
+      applyMonthDisplayRange(ganttInstance);
+      applyScrollLeft(saved);
+    }
+    var labels = { Day: "日", Week: "週", Month: "月" };
+    setStatus((labels[currentViewMode] || currentViewMode) + "表示に切り替えました。");
   });
+});
+
+scrollTodayBtn.addEventListener("click", function () {
+  scrollGanttToToday();
 });
 
 form.addEventListener("submit", function (event) {
   event.preventDefault();
+  if (!requireProject()) {
+    return;
+  }
   confirmDependencies();
   var payload = {
     name: document.getElementById("task-name").value.trim(),
@@ -685,23 +1081,143 @@ form.addEventListener("submit", function (event) {
     : api("/api/tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(Object.assign({ project_id: currentProjectId }, payload))
       });
 
   request
-    .then(function () {
+    .then(function (saved) {
       closeTaskModal();
-      return loadTasks(editingId && !convertingSpacer ? "タスクを更新しました。" : "タスクを追加しました。");
+      return loadTasks(
+        editingId && !convertingSpacer ? "タスクを更新しました。" : "タスクを追加しました。",
+        { focusId: saved && saved.id }
+      );
     })
     .catch(function (error) {
       console.error(error);
-      setStatus("保存に失敗しました: " + error.message);
+      setStatus("保存に失敗しました: " + error.message, "error");
     });
 });
 
 openAddModalBtn.addEventListener("click", function () {
+  if (!requireProject()) {
+    return;
+  }
   resetForm();
   openTaskModal();
+});
+
+projectSelect.addEventListener("change", function () {
+  currentProjectId = projectSelect.value;
+  persistProjectId();
+  closeTaskModal();
+  closeProjectMenu();
+  var project = currentProject();
+  var name = project ? project.name : "";
+  loadTasks(name ? "プロジェクト「" + name + "」を表示しています。" : "").catch(function (error) {
+    console.error(error);
+    setStatus("タスクを読み込めませんでした: " + error.message, "error");
+  });
+});
+
+addProjectBtn.addEventListener("click", function () {
+  closeProjectMenu();
+  openProjectModal("add");
+});
+
+projectMenuBtn.addEventListener("click", function (event) {
+  event.stopPropagation();
+  if (projectMenuPanel.hidden) {
+    projectMenuPanel.hidden = false;
+    projectMenuBtn.setAttribute("aria-expanded", "true");
+  } else {
+    closeProjectMenu();
+  }
+});
+
+renameProjectBtn.addEventListener("click", function () {
+  closeProjectMenu();
+  var project = currentProject();
+  if (!project) {
+    setStatus("先にプロジェクトを追加してください。");
+    return;
+  }
+  openProjectModal("rename", project);
+});
+
+deleteProjectBtn.addEventListener("click", function () {
+  closeProjectMenu();
+  var project = currentProject();
+  if (!project) {
+    return;
+  }
+  if (!window.confirm("プロジェクト「" + project.name + "」を削除しますか？配下のタスクもすべて削除されます。")) {
+    return;
+  }
+  var snapshotId = project.id;
+  var snapshotName = project.name;
+  api("/api/tasks?project_id=" + encodeURIComponent(snapshotId))
+    .then(function (data) {
+      var snapshotTasks = (data && data.tasks) || [];
+      return api("/api/projects/" + encodeURIComponent(snapshotId), { method: "DELETE" }).then(function () {
+        return snapshotTasks;
+      });
+    })
+    .then(function (snapshotTasks) {
+      closeTaskModal();
+      return loadApp().then(function () {
+        offerUndo("プロジェクトを削除しました。", function () {
+          return restoreDeletedProject(snapshotId, snapshotName, snapshotTasks);
+        });
+      });
+    })
+    .catch(function (error) {
+      console.error(error);
+      setStatus("削除に失敗しました: " + error.message, "error");
+    });
+});
+
+projectForm.addEventListener("submit", function (event) {
+  event.preventDefault();
+  var name = projectNameInput.value.trim();
+  var editingId = projectEditId.value;
+  var request = editingId
+    ? api("/api/projects/" + encodeURIComponent(editingId), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name })
+      })
+    : api("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name })
+      });
+  request
+    .then(function (project) {
+      closeProjectModal();
+      if (!editingId && project && project.id) {
+        currentProjectId = project.id;
+        persistProjectId();
+      }
+      return loadApp(editingId ? "プロジェクト名を変更しました。" : "プロジェクトを追加しました。");
+    })
+    .catch(function (error) {
+      console.error(error);
+      setStatus("保存に失敗しました: " + error.message, "error");
+    });
+});
+
+projectCancelBtn.addEventListener("click", function () {
+  closeProjectModal();
+});
+
+projectModalCloseBtn.addEventListener("click", function () {
+  closeProjectModal();
+});
+
+projectModal.addEventListener("click", function (event) {
+  if (event.target === projectModal) {
+    closeProjectModal();
+  }
 });
 
 modalCloseBtn.addEventListener("click", function () {
@@ -734,25 +1250,34 @@ document.addEventListener("click", function (event) {
   if (!cdDropdown.contains(event.target)) {
     closeDepPanel();
   }
+  if (!event.target.closest(".project-menu")) {
+    closeProjectMenu();
+  }
 });
 
-cdConfirmBtn.addEventListener("click", function () {
-  confirmDependencies();
+toggleTableBtn.addEventListener("click", function () {
+  var open = tableWrap.hidden;
+  tableWrap.hidden = !open;
+  toggleTableBtn.setAttribute("aria-expanded", String(open));
+  toggleTableBtn.textContent = open ? "隠す" : "表示";
+});
+
+undoBtn.addEventListener("click", function () {
+  var restore = undoRestore;
+  clearUndo();
+  if (!restore) {
+    return;
+  }
+  setStatus("元に戻しています…", "busy");
+  Promise.resolve(restore()).catch(function (error) {
+    console.error(error);
+    setStatus("元に戻せませんでした: " + error.message, "error");
+  });
 });
 
 tableBody.addEventListener("click", function (event) {
   var button = event.target.closest("button[data-action]");
   if (!button) {
-    var spacerRow = event.target.closest("tr.is-spacer");
-    if (!spacerRow) {
-      return;
-    }
-    var spacer = tasks.find(function (item) {
-      return item.id === spacerRow.dataset.id;
-    });
-    if (spacer) {
-      startAddFromSpacer(spacer);
-    }
     return;
   }
   var taskId = button.dataset.id;
@@ -763,24 +1288,46 @@ tableBody.addEventListener("click", function (event) {
     return;
   }
   if (button.dataset.action === "edit") {
-    if (!isSpacer(task)) {
-      startEdit(task);
-    }
+    startEdit(task);
+    return;
+  }
+  if (button.dataset.action === "up") {
+    moveTask(taskId, -1);
+    return;
+  }
+  if (button.dataset.action === "down") {
+    moveTask(taskId, 1);
     return;
   }
   if (button.dataset.action === "delete") {
-    var label = isSpacer(task) ? "空行" : "「" + task.name + "」";
-    if (!window.confirm(label + "を削除しますか？")) {
+    if (!window.confirm("「" + task.name + "」を削除しますか？")) {
       return;
     }
+    var index = tasks.findIndex(function (item) {
+      return item.id === taskId;
+    });
+    var snapshot = {
+      id: task.id,
+      name: task.name,
+      start: task.start,
+      end: task.end,
+      progress: task.progress,
+      dependencies: task.dependencies,
+      row_type: task.row_type || "task"
+    };
+    var projectId = currentProjectId;
     api("/api/tasks/" + encodeURIComponent(taskId), { method: "DELETE" })
       .then(function () {
         closeTaskModal();
-        return loadTasks(isSpacer(task) ? "空行を削除しました。" : "タスクを削除しました。");
+        return loadTasks("タスクを削除しました。").then(function () {
+          offerUndo("タスクを削除しました。", function () {
+            return restoreDeletedTask(snapshot, index, projectId);
+          });
+        });
       })
       .catch(function (error) {
         console.error(error);
-        setStatus("削除に失敗しました: " + error.message);
+        setStatus("削除に失敗しました: " + error.message, "error");
       });
   }
 });
@@ -798,18 +1345,45 @@ ganttGutter.addEventListener("click", function (event) {
   if (!window.confirm("空行を削除しますか？")) {
     return;
   }
-  api("/api/tasks/" + encodeURIComponent(removeBtn.dataset.removeId), { method: "DELETE" })
+  var spacerId = removeBtn.dataset.removeId;
+  var spacer = tasks.find(function (item) {
+    return item.id === spacerId;
+  });
+  var index = tasks.findIndex(function (item) {
+    return item.id === spacerId;
+  });
+  var snapshot = spacer
+    ? {
+        id: spacer.id,
+        name: "",
+        start: spacer.start,
+        end: spacer.end,
+        progress: 0,
+        dependencies: "",
+        row_type: "spacer"
+      }
+    : null;
+  var projectId = currentProjectId;
+  api("/api/tasks/" + encodeURIComponent(spacerId), { method: "DELETE" })
     .then(function () {
-      return loadTasks("空行を削除しました。");
+      return loadTasks("空行を削除しました。").then(function () {
+        if (!snapshot) {
+          return;
+        }
+        offerUndo("空行を削除しました。", function () {
+          return restoreDeletedTask(snapshot, index, projectId);
+        });
+      });
     })
     .catch(function (error) {
       console.error(error);
-      setStatus("削除に失敗しました: " + error.message);
+      setStatus("削除に失敗しました: " + error.message, "error");
     });
 });
 
-loadTasks("タスクバーをドラッグして日程を、ハンドルで進捗を変えられます。変更は保存されます。").catch(function (error) {
+loadApp("タスクバーをドラッグして日程を、ハンドルで進捗を変えられます。変更は保存されます。").catch(function (error) {
   console.error("ガントチャートのタスク取得に失敗しました:", error);
   loadingElement.hidden = true;
-  setStatus("タスクを読み込めませんでした。サーバーが起動しているか確認してください。");
+  setStatus("タスクを読み込めませんでした。サーバーが起動しているか確認してください。", "error");
 });
+

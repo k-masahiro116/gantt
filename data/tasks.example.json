@@ -1,0 +1,64 @@
+{
+  "projects": [
+    {
+      "id": "site-launch",
+      "name": "サイト公開プロジェクト",
+      "tasks": [
+        {
+          "id": "requirements",
+          "name": "要件整理",
+          "start": "2026-08-03",
+          "end": "2026-08-07",
+          "progress": 100,
+          "dependencies": "",
+          "row_type": "task"
+        },
+        {
+          "id": "design",
+          "name": "画面設計",
+          "start": "2026-08-10",
+          "end": "2026-08-19",
+          "progress": 80,
+          "dependencies": "requirements",
+          "row_type": "task"
+        },
+        {
+          "id": "content",
+          "name": "コンテンツ作成",
+          "start": "2026-08-18",
+          "end": "2026-08-28",
+          "progress": 50,
+          "dependencies": "design",
+          "row_type": "task"
+        },
+        {
+          "id": "development",
+          "name": "実装",
+          "start": "2026-08-20",
+          "end": "2026-09-04",
+          "progress": 31,
+          "dependencies": "design",
+          "row_type": "task"
+        },
+        {
+          "id": "testing",
+          "name": "動作確認",
+          "start": "2026-09-13",
+          "end": "2026-09-16",
+          "progress": 0,
+          "dependencies": "development,content",
+          "row_type": "task"
+        },
+        {
+          "id": "release",
+          "name": "公開",
+          "start": "2026-09-13",
+          "end": "2026-09-14",
+          "progress": 0,
+          "dependencies": "testing",
+          "row_type": "task"
+        }
+      ]
+    }
+  ]
+}

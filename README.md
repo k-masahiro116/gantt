@@ -39,49 +39,51 @@ Python で動く日程管理 Web アプリです。タスクの開始日・終�
 
 - **フロント**: HTML / CSS / バニラ JavaScript + Frappe Gantt（CDN）
 - **バックエンド**: Python（Flask を想定。実装時に確定）
-- **データ**: サンプルの `id` / `name` / `start` / `end` に加え、初期から `progress` と `dependencies` を持つ JSON を API で返す
+- **データ**: プロジェクトごとに `id` / `name` / `start` / `end` / `progress` / `dependencies` を持つ JSON を API で返す
 - **Frappe 設定**: サンプルは `readonly_progress: true`。本アプリでは `false` にして進捗も編集する
 
 `fetch` は `file://` では動かないため、Python の開発サーバー経由（`http://`）で開きます。
 
-## タスクデータの形
+## データの形
 
-Frappe Gantt が受け取る形です。日付は `YYYY-MM-DD`、依存関係は先行タスク ID をカンマ区切りにします。進捗と依存関係は初期から必須フィールドとして扱います（依存がない場合は空文字）。
+プロジェクトごとにタスクを持ちます。日付は `YYYY-MM-DD`、依存関係は**同じプロジェクト内**の先行タスク ID をカンマ区切りにします。進捗と依存関係は初期から必須フィールドとして扱います（依存がない場合は空文字）。
 
 ```json
 {
-  "tasks": [
+  "projects": [
     {
-      "id": "requirements",
-      "name": "要件整理",
-      "start": "2026-08-03",
-      "end": "2026-08-07",
-      "progress": 100,
-      "dependencies": ""
-    },
-    {
-      "id": "design",
-      "name": "画面設計",
-      "start": "2026-08-10",
-      "end": "2026-08-19",
-      "progress": 40,
-      "dependencies": "requirements"
-    },
-    {
-      "id": "development",
-      "name": "実装",
-      "start": "2026-08-20",
-      "end": "2026-09-04",
-      "progress": 0,
-      "dependencies": "design"
+      "id": "site-launch",
+      "name": "サイト公開プロジェクト",
+      "tasks": [
+        {
+          "id": "requirements",
+          "name": "要件整理",
+          "start": "2026-08-03",
+          "end": "2026-08-07",
+          "progress": 100,
+          "dependencies": ""
+        },
+        {
+          "id": "design",
+          "name": "画面設計",
+          "start": "2026-08-10",
+          "end": "2026-08-19",
+          "progress": 40,
+          "dependencies": "requirements"
+        }
+      ]
     }
   ]
 }
 ```
 
+既存の `{ "tasks": [...] }` 形式のファイルは、起動後の保存時に「サイト公開プロジェクト」へ自動で移します。
+
 | フィールド | 必須 | 説明 |
 |---|---|---|
-| `id` | はい | タスクの一意な ID |
+| `projects[].id` | はい | プロジェクトの一意な ID |
+| `projects[].name` | はい | プロジェクト名 |
+| `id` | はい | タスクの一意な ID（全プロジェクトで一意） |
 | `name` | はい | 表示名 |
 | `start` | はい | 開始日 |
 | `end` | はい | 終了日 |
@@ -91,14 +93,15 @@ Frappe Gantt が受け取る形です。日付は `YYYY-MM-DD`、依存関係は
 
 ## 画面（初期）
 
-1. プロジェクト名とガントチャート（進捗バーと依存矢印を表示）
-2. Day / Week / Month 切替（初期表示は Week、スクロール位置は最初のタスク）
-3. 「タスクを追加」でモーダルを開き、名前・開始日・終了日・進捗・依存先を入力
-4. ガント左の **+** で上・下・タスクの間に空行を追加（空行クリックでタスク追加、× で削除）
-5. タスク一覧またはチャート上のバーから編集（同じモーダル）・一覧から削除
-6. バーのドラッグ / リサイズで日程変更 → API に保存
-7. バー上の進捗ハンドルで `progress` を変更 → API に保存
-8. 読み込み中・失敗時のステータス表示
+1. プロジェクトの切替・追加。改名・削除は「…」メニュー
+2. 選択中プロジェクトのガントチャート（遅延はアンバー、今日線は赤）
+3. 日 / 週 / 月の切替と「今日へ」移動（初期表示は週）
+4. 「タスクを追加」でモーダルを開き、名前・開始日・終了日・進捗・依存先を入力
+5. ガント左の **+** で空行を追加（空行クリックでタスク追加、× で削除）
+6. バーをクリックして編集、ドラッグで日程変更
+7. タスク一覧（折りたたみ）から編集・削除・上下の並び替え
+8. 削除後は「元に戻す」で取り消し可能
+9. 読み込み中・保存中・失敗時のステータス表示
 
 小画面では横スクロールできるようにします。
 
@@ -106,9 +109,13 @@ Frappe Gantt が受け取る形です。日付は `YYYY-MM-DD`、依存関係は
 
 | メソッド | パス | 内容 |
 |---|---|---|
-| `GET` | `/api/tasks` | タスク一覧（`{ "tasks": [...] }`） |
-| `POST` | `/api/tasks` | タスクまたは空行の追加。`index` で挿入位置を指定できる |
-| `PATCH` | `/api/tasks/<id>` | 日程・名前・進捗・依存関係の更新（ドラッグ保存を含む） |
+| `GET` | `/api/projects` | プロジェクト一覧（`{ "projects": [{ "id", "name", "task_count" }] }`） |
+| `POST` | `/api/projects` | プロジェクトの追加（`name`） |
+| `PATCH` | `/api/projects/<id>` | プロジェクト名の変更 |
+| `DELETE` | `/api/projects/<id>` | プロジェクト削除（配下のタスクも削除） |
+| `GET` | `/api/tasks?project_id=` | 指定プロジェクトのタスク一覧 |
+| `POST` | `/api/tasks` | タスクまたは空行の追加。`project_id` と、任意で `index` を指定 |
+| `PATCH` | `/api/tasks/<id>` | 日程・名前・進捗・依存関係・並び順（`index`）の更新 |
 | `DELETE` | `/api/tasks/<id>` | タスク削除 |
 
 画面本体は `GET /` で HTML を返します。
@@ -121,7 +128,9 @@ gantt/
 ├── app.py                 # Python エントリ
 ├── requirements.txt
 ├── data/
-│   └── tasks.json         # 保存データ（起動後に更新される）
+│   ├── tasks.example.json # 初回用のサンプル
+│   ├── tasks.json         # 保存データ（Git 管理外。起動後に更新される）
+│   └── backups/           # 保存直前の世代バックアップ（Git 管理外）
 └── static/
     ├── index.html
     ├── style.css
@@ -139,6 +148,16 @@ python3 -m venv .venv
 .venv/bin/python app.py
 ```
 
-ブラウザで http://127.0.0.1:5000/ を開きます。`file://` で HTML を直接開くと API を呼べないので、必ずこのサーバー経由で開いてください。
+ブラウザで http://127.0.0.1:5000/ を開きます。このアプリは **ローカル専用**（`127.0.0.1`）です。インターネット公開や複数人同時編集は想定していません。`file://` で HTML を直接開くと API を呼べないので、必ずこのサーバー経由で開いてください。
 
-タスクの追加・編集・削除、バーのドラッグ、進捗ハンドルの操作はすべて `data/tasks.json` に保存されます。
+タスクの追加・編集・削除、バーのドラッグ、進捗ハンドルの操作、プロジェクトの追加・名前変更・削除はすべて `data/tasks.json` に保存されます。このファイルは Git に含めません。初回起動時に `data/tasks.example.json` をコピーして作ります。
+
+保存のたびに直前の内容を `data/backups/` へ最大 10 件残します。データが壊れたときは次のいずれかで戻せます。
+
+```bash
+# 直近のバックアップから戻す
+cp data/backups/tasks-YYYYMMDD-HHMMSS.json data/tasks.json
+
+# サンプルからやり直す
+cp data/tasks.example.json data/tasks.json
+```
