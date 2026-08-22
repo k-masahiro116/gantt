@@ -1,0 +1,530 @@
+/* カレンダー・日付ダイアログ・休暇休日の表示 */
+
+/* === カレンダー（コピペ de UI date-calendar-1 を案件画面向けに適用） === */
+.calendar-board,
+.cal-wrapper,
+.cal-wrapper *,
+.cal-overlay,
+.cal-overlay * {
+  box-sizing: border-box;
+}
+
+.calendar-board {
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.cal-wrapper {
+  padding: 20px;
+}
+
+.cal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.cal-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cal-nav-btn:hover {
+  background: var(--color-bg);
+}
+
+.cal-title {
+  min-width: 120px;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cal-today-btn {
+  min-height: 32px;
+  padding: 5px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cal-today-btn:hover {
+  background: var(--color-bg);
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-left: 1px solid var(--color-border);
+  border-top: 1px solid var(--color-border);
+}
+
+.cal-weekday {
+  padding: 8px 0;
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cal-weekday--sun {
+  color: var(--color-danger);
+}
+
+.cal-weekday--sat {
+  color: var(--color-accent);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  border-left: 1px solid var(--color-border);
+}
+
+.cal-cell {
+  min-height: 100px;
+  padding: 6px;
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+.cal-cell--other-month {
+  background: #f8f8f8;
+}
+
+.cal-cell--active {
+  cursor: pointer;
+}
+
+.cal-cell--active:hover {
+  background: #f4f8ff;
+}
+
+.cal-date-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 2px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cal-cell--other-month .cal-date-num {
+  color: #ccc;
+}
+
+.cal-cell--leave {
+  background: #eef2ff;
+}
+
+.cal-cell--sun .cal-date-num,
+.cal-cell--holiday .cal-date-num {
+  color: var(--color-danger);
+}
+
+.cal-cell--sat .cal-date-num {
+  color: var(--color-accent);
+}
+
+.cal-cell--today .cal-date-num {
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
+.cal-holiday-name {
+  display: block;
+  margin-bottom: 2px;
+  overflow: hidden;
+  color: var(--color-danger);
+  font-size: 10px;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cal-leave-name {
+  display: block;
+  margin-bottom: 2px;
+  overflow: hidden;
+  color: #3730a3;
+  font-size: 10px;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cal-event {
+  margin-bottom: 2px;
+  padding: 2px 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-accent-light);
+  color: var(--color-accent-dark);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cal-event[data-status="未着手"],
+.cal-list-event[data-status="未着手"] {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.cal-event[data-status="対応中"],
+.cal-list-event[data-status="対応中"] {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.cal-event[data-status="完了"],
+.cal-list-event[data-status="完了"] {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.cal-event[data-status="休暇"],
+.cal-list-event[data-status="休暇"] {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.cal-event[data-status="休日"],
+.cal-list-event[data-status="休日"] {
+  background: #fce7f3;
+  color: #9d174d;
+}
+
+.cal-event.is-overdue,
+.cal-list-event.is-overdue {
+  background: #fff7ed;
+  color: var(--color-overdue-strong);
+}
+
+.cal-event-more {
+  padding-left: 4px;
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.cal-list-view {
+  display: none;
+}
+
+.cal-list-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.cal-list-row:hover {
+  background: #f4f8ff;
+}
+
+.cal-list-date {
+  flex-shrink: 0;
+  width: 44px;
+  text-align: center;
+}
+
+.cal-list-date-num {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cal-list-date-day {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.cal-list-row--today .cal-list-date-num {
+  color: var(--color-accent);
+}
+
+.cal-list-row--leave {
+  background: #eef2ff;
+}
+
+.cal-list-row--holiday .cal-list-date-num,
+.cal-list-row--sun .cal-list-date-num {
+  color: var(--color-danger);
+}
+
+.cal-list-row--holiday .cal-list-date-day,
+.cal-list-row--sun .cal-list-date-day {
+  color: var(--color-danger);
+}
+
+.cal-list-row--sat .cal-list-date-num,
+.cal-list-row--sat .cal-list-date-day {
+  color: var(--color-accent);
+}
+
+.cal-list-events {
+  flex: 1;
+  padding-top: 4px;
+}
+
+.cal-list-event {
+  margin-bottom: 3px;
+  padding: 3px 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-accent-light);
+  color: var(--color-accent-dark);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cal-list-off {
+  margin-bottom: 3px;
+  padding: 3px 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cal-list-off[data-kind="leave"] {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.cal-list-off[data-kind="holiday"] {
+  background: #fce7f3;
+  color: #9d174d;
+}
+
+.cal-list-event-more {
+  padding-left: 4px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.cal-list-no-events {
+  margin: 0;
+  padding-top: 4px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.cal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.cal-overlay.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cal-dialog {
+  width: 90%;
+  max-width: 440px;
+  max-height: 80vh;
+  padding: 20px 24px;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+}
+
+.cal-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.cal-dialog-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.cal-dialog-close {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--color-muted);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cal-dialog-close:hover {
+  color: var(--color-text);
+}
+
+.cal-dialog-events {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.cal-dialog-offs {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+}
+
+.cal-dialog-off {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.cal-dialog-off-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.cal-dialog-off-actions button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid #afc1d6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #24486f;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cal-dialog-off-actions button:hover {
+  background: var(--color-accent-bg);
+}
+
+.cal-dialog-event {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.cal-dialog-event:last-child {
+  border-bottom: none;
+}
+
+.cal-dialog-event:hover {
+  background: #f4f8ff;
+}
+
+.cal-dialog-event-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cal-dialog-event-meta {
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.cal-dialog-event-hint {
+  margin-top: 4px;
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cal-dialog-holiday {
+  margin: 0 0 12px;
+  color: var(--color-danger);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cal-dialog-empty {
+  margin: 0 0 4px;
+  color: #5a6a7a;
+  font-size: 14px;
+}
+
+.cal-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.cal-dialog-actions button {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid #afc1d6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #24486f;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cal-dialog-actions button:hover {
+  background: var(--color-accent-bg);
+}
+
+@media (max-width: 767px) {
+  .cal-grid-view {
+    display: none;
+  }
+
+  .cal-list-view {
+    display: block;
+  }
+}

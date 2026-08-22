@@ -1,0 +1,50 @@
+<dialog id="task-modal" aria-labelledby="form-heading">
+  <div class="task-modal-inner">
+    <button type="button" class="modal-close-btn" id="modal-close-btn" aria-label="閉じる">×</button>
+    <h2 id="form-heading">タスクを追加</h2>
+    <form id="task-form">
+      <input type="hidden" id="task-id" name="id">
+      <input type="hidden" id="task-row-type" name="row_type" value="task">
+      <label>
+        名前
+        <input type="text" id="task-name" name="name" required maxlength="80">
+      </label>
+      <label>
+        開始日
+        <input type="date" id="task-start" name="start" required>
+      </label>
+      <label>
+        終了日
+        <input type="date" id="task-end" name="end" required>
+      </label>
+      <div id="task-work-fields">
+      <label>
+        <span class="field-label-row">進捗 (%) <span class="tbl-status" id="task-status-preview" data-status="未着手">未着手</span></span>
+        <input type="number" id="task-progress" name="progress" min="0" max="100" value="0" required>
+      </label>
+      <div class="deps-field">
+        <p class="cd-label" id="deps-label">依存先（先行タスク）</p>
+        <div class="cd-dropdown" id="cd-dropdown">
+          <button type="button" class="cd-trigger" id="cd-trigger" aria-haspopup="true" aria-expanded="false" aria-labelledby="deps-label">
+            <span id="cd-trigger-text">選択してください</span>
+            <span class="cd-arrow" aria-hidden="true">▼</span>
+          </button>
+          <div class="cd-panel" id="cd-panel" hidden>
+            <ul class="cd-list" id="cd-list" role="listbox" aria-multiselectable="true" aria-label="先行タスク"></ul>
+          </div>
+        </div>
+        <div class="cd-result" id="cd-result">
+          <p class="cd-result-label">選択された依存先</p>
+          <div class="cd-result-body" id="cd-result-body" aria-live="polite">
+            <span class="cd-empty">なし</span>
+          </div>
+        </div>
+      </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" id="cancel-button">キャンセル</button>
+        <button type="submit" id="save-button">追加</button>
+      </div>
+    </form>
+  </div>
+</dialog>

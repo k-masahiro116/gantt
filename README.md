@@ -85,6 +85,7 @@ Python で動く日程管理 Web アプリです。タスクの開始日・終�
 |---|---|---|
 | `projects[].id` | はい | プロジェクトの一意な ID |
 | `projects[].name` | はい | プロジェクト名 |
+| `projects[].days_off` | いいえ | 休暇・休日。タスクではない。ガントでは背景の縦帯 |
 | `id` | はい | タスクの一意な ID（全プロジェクトで一意） |
 | `name` | はい | 表示名 |
 | `start` | はい | 開始日 |
@@ -92,6 +93,16 @@ Python で動く日程管理 Web アプリです。タスクの開始日・終�
 | `progress` | はい | 進捗（0–100）。未着手は `0` |
 | `dependencies` | はい | 先行タスクの ID。複数は `"design,content"` のようにカンマ区切り。なしは `""` |
 | `row_type` | はい | `task`（通常）または `spacer`（空行）。空行は `name` 不要 |
+
+休暇・休日（`days_off`）:
+
+| フィールド | 必須 | 説明 |
+|---|---|---|
+| `id` | はい | 一意な ID |
+| `kind` | はい | `leave`（休暇）または `holiday`（休日） |
+| `name` | はい | 表示名 |
+| `start` | はい | 開始日 |
+| `end` | はい | 終了日 |
 
 ## 画面
 
@@ -102,7 +113,7 @@ Python で動く日程管理 Web アプリです。タスクの開始日・終�
 5. ツールバーの「ガント | カレンダー | タスク」で切り替える。3画面は同時に出さない
 6. 案件画面の右上「タイムライン」で、開始日順の時系列を右列に表示 / 非表示できる（担当者は出さない）
 7. プロジェクトの改名・削除は案件画面の「…」メニュー
-8. バーをクリックして編集、ドラッグで日程変更。カレンダーでは日付を押してタスクを確認し、タスクを押して編集
+8. バーをクリックして詳細、詳細の Edit で編集。ドラッグで日程変更。カレンダーでは日付を押して予定を確認し、休暇・休日を追加できる。休暇・休日はタスクにせず、ガントでは土日と同じ縦の背景色で表示する。タスクを押すと詳細
 9. ガント左の **+** で空行を追加（空行クリックでタスク追加、× で削除）
 10. 削除後は「元に戻す」で取り消し可能
 11. 読み込み中・保存中・失敗時のステータス表示
@@ -118,28 +129,60 @@ Python で動く日程管理 Web アプリです。タスクの開始日・終�
 | `POST` | `/api/projects` | プロジェクトの追加（`name`） |
 | `PATCH` | `/api/projects/<id>` | プロジェクト名の変更 |
 | `DELETE` | `/api/projects/<id>` | プロジェクト削除（配下のタスクも削除） |
-| `GET` | `/api/tasks?project_id=` | 指定プロジェクトのタスク一覧 |
+| `GET` | `/api/tasks?project_id=` | 指定プロジェクトのタスク一覧と `days_off` |
 | `POST` | `/api/tasks` | タスクまたは空行の追加。`project_id` と、任意で `index` を指定 |
 | `PATCH` | `/api/tasks/<id>` | 日程・名前・進捗・依存関係・並び順（`index`）の更新 |
 | `DELETE` | `/api/tasks/<id>` | タスク削除 |
+| `POST` | `/api/days-off` | 休暇・休日の追加（`project_id`, `kind`, `name`, `start`, `end`） |
+| `PATCH` | `/api/days-off/<id>` | 休暇・休日の更新 |
+| `DELETE` | `/api/days-off/<id>` | 休暇・休日の削除 |
 
 画面は `GET /` がダッシュボード、`GET /project/<id>` がガント、`GET /project/<id>/calendar` がカレンダー、`GET /project/<id>/tasks` がタスク一覧です。いずれも同じ HTML を返します。
+
+## 設計資料
+
+起動方法・データ・API はこの README。画面の役割や改善の順番は [docs/README.md](docs/README.md) に分けてあります。
+
+| 種類 | ファイル | 目的 |
+|---|---|---|
+| 課題 | [docs/improvements.md](docs/improvements.md) | 不足と引っかかりの棚卸し |
+| 規則 | [docs/ux-review.md](docs/ux-review.md) | クリック・色・ボタンでやってよいこと |
+| 方針 | [docs/strategy.md](docs/strategy.md) | Wave 0〜5 とやらないこと |
+| 画面設計 | [docs/dashboard.md](docs/dashboard.md) | `/` の玄関（今日どれを開くか） |
+| 画面設計 | [docs/timeline.md](docs/timeline.md) | 案件右の時系列ペイン |
+| モック | `docs/*-mock.html` | 見た目確認。仕様の正は隣の `.md` |
 
 ## ディレクトリ
 
 ```
 gantt/
-├── README.md
+├── README.md              # 動かし方・データ・API
 ├── app.py                 # Python エントリ
 ├── requirements.txt
+├── docs/
+│   ├── README.md          # 設計資料の役割と読む順
+│   ├── improvements.md    # 改善点の棚卸し
+│   ├── ux-review.md       # UI 規則（採用 / 捨てる）
+│   ├── strategy.md        # 改善の波
+│   ├── dashboard.md       # ダッシュボード画面設計
+│   ├── dashboard-mock.html
+│   ├── timeline.md        # サイドタイムライン設計
+│   └── timeline-mock.html
 ├── data/
 │   ├── tasks.example.json # 初回用のサンプル
 │   ├── tasks.json         # 保存データ（Git 管理外。起動後に更新される）
 │   └── backups/           # 保存直前の世代バックアップ（Git 管理外）
 └── static/
-    ├── index.html
-    ├── style.css
-    └── script.js
+    ├── html/              # 画面・ダイアログ（Flask が index.html に組み合わせる）
+    │   ├── index.html
+    │   ├── dashboard.html
+    │   ├── workspace.html
+    │   ├── gantt.html
+    │   ├── calendar.html
+    │   ├── tasks.html
+    │   └── timeline.html
+    ├── css/               # base / dashboard / gantt / calendar / tasks / timeline / modal
+    └── js/                # 機能ごとのスクリプト。起動は app.js
 ```
 
 ## 起動方法

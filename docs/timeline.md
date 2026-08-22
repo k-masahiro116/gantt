@@ -1,11 +1,14 @@
 # 案件サイドタイムライン 設計
 
+**目的**: 案件ワークスペース右の時系列ペインを定義する。第 4 の排他画面にはせず、開始日順に「いまどこまで来たか」を読む補助にする。  
+**種類**: 画面設計（補助ペイン）  
+**モック**: [timeline-mock.html](./timeline-mock.html)（見た目確認。仕様の正はこの文書）  
+**続き**: 玄関画面は [ダッシュボード](./dashboard.md)。文書の役割は [設計資料](./README.md)。
+
 日付: 2026-08-22  
 対象アプリ: 日程管理ガントチャート  
 参照: [作戦](./strategy.md) / [UI/UX 精査](./ux-review.md) / [ダッシュボード](./dashboard.md)  
 外部参照: [コピペ de UI data-timeline-1（作業ログ・履歴表示型）](https://copipe-de-ui.net/examples/data-timeline-1)
-
-モック: [timeline-mock.html](./timeline-mock.html)（ブラウザで開いて、右上トグルとサイドの時系列を確認できる）
 
 ---
 
@@ -193,9 +196,9 @@ HTML は `[hidden]` でペインを消さない。`#page-gantt` に `data-timeli
 
 スタックは変えない（Flask + バニラ JS + 既存 CSS トークン）。
 
-1. `static/index.html` — パンくず行を flex にしてトグルを右寄せ。ボード群と `aside#timeline-pane` を `.workspace-split` に並べる
-2. `static/style.css` — 縦軸、点、日付見出し、右列 300px の split、`data-timeline` による開閉。状態バッジは `.tbl-status` を再利用
-3. `static/script.js` — `renderTimeline()` を追加。トグルは `renderGantt` を呼ばない。項目クリックは `startEdit`。並びは開始日昇順。初回は閉じる
+1. `static/html/workspace.html` / `static/html/timeline.html` — パンくず行を flex にしてトグルを右寄せ。ボード群と `aside#timeline-pane` を `.workspace-split` に並べる
+2. `static/css/timeline.css` — 縦軸、点、日付見出し、右列 300px の split、`data-timeline` による開閉。状態バッジは `.tbl-status` を再利用
+3. `static/js/timeline.js` — `renderTimeline()` を追加。トグルは `renderGantt` を呼ばない。項目クリックは詳細バブル。並びは開始日昇順。初回は閉じる
 
 ルート追加なし。README に「案件画面の右上でタイムラインを切り替えられる」と 1 行足す。
 

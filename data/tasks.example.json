@@ -58,7 +58,8 @@
           "dependencies": "testing",
           "row_type": "task"
         }
-      ]
+      ],
+      "days_off": []
     }
   ]
 }

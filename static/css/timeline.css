@@ -1,0 +1,188 @@
+/* サイドタイムライン */
+
+.timeline-toggle {
+  flex-shrink: 0;
+}
+
+.timeline-toggle[aria-pressed="true"] {
+  border-color: #1554a0;
+  background: var(--color-accent-bg);
+  color: #1554a0;
+}
+
+.workspace-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.gantt-demo[data-timeline="open"] .workspace-split {
+  grid-template-columns: minmax(0, 1fr) var(--timeline-width);
+}
+
+.gantt-demo[data-timeline="closed"] .timeline-pane {
+  display: none;
+}
+
+.workspace-main {
+  min-width: 0;
+}
+
+.timeline-pane {
+  position: sticky;
+  top: 12px;
+  min-width: 0;
+  min-height: 220px;
+  max-height: calc(100vh - 48px);
+  padding: 16px 16px 24px;
+  overflow: auto;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.tl-title {
+  margin: 0 0 16px;
+  font-size: 16px;
+}
+
+.tl-empty {
+  margin: 0;
+  color: #5a6a7a;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.tl-stream {
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 18px;
+}
+
+.tl-stream::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 5px;
+  width: 2px;
+  background: #e5e7eb;
+}
+
+.tl-date {
+  position: relative;
+  margin: 16px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5a6a7a;
+}
+
+.tl-stream > .tl-date:first-child {
+  margin-top: 0;
+}
+
+.tl-date.is-today {
+  color: var(--color-accent);
+}
+
+.tl-today {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0;
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tl-today::before,
+.tl-today::after {
+  content: "";
+  flex: 1 1 0;
+  min-width: 8px;
+  height: 1px;
+  background: #93c5fd;
+}
+
+.tl-item {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tl-item:hover,
+.tl-item:focus-visible {
+  background: var(--color-accent-bg);
+}
+
+.tl-item::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: -16px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #93c5fd;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #93c5fd;
+}
+
+.tl-item[data-status="未着手"]::before {
+  background: #fff;
+  box-shadow: 0 0 0 1px #9ca3af;
+}
+
+.tl-item[data-status="完了"]::before {
+  background: #6ee7b7;
+  box-shadow: 0 0 0 1px #34d399;
+}
+
+.tl-item[data-status="休暇"]::before {
+  background: #a5b4fc;
+  box-shadow: 0 0 0 1px #6366f1;
+}
+
+.tl-item[data-status="休日"]::before {
+  background: #f9a8d4;
+  box-shadow: 0 0 0 1px #db2777;
+}
+
+.tl-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.tl-item-name {
+  flex: 1 1 80px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-item-meta {
+  margin: 0;
+  color: #5a6a7a;
+  font-size: 12px;
+}
+
+.tl-item .overdue-badge {
+  margin-left: 0;
+}

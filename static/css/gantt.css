@@ -1,0 +1,138 @@
+/* ガントチャート */
+
+.gantt-board {
+  display: flex;
+  align-items: stretch;
+  background: #ffffff;
+  border: 1px solid #d0d7e0;
+  border-radius: 8px;
+  overflow: hidden;
+  overflow-anchor: none;
+}
+
+.gantt-gutter {
+  position: relative;
+  width: 32px;
+  flex-shrink: 0;
+  background: #fafbfc;
+  border-right: 1px solid var(--color-border);
+}
+
+.insert-row-btn,
+.remove-spacer-btn {
+  position: absolute;
+  left: 4px;
+  width: 24px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #afc1d6;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #24486f;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.insert-row-btn:hover {
+  border-color: #1554a0;
+  background: #2b7fe8;
+  color: #ffffff;
+}
+
+.remove-spacer-btn {
+  color: #9b1c1c;
+  border-color: #e8b4b4;
+}
+
+.remove-spacer-btn:hover {
+  background: #fdecec;
+}
+
+.gantt-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 0;
+  border: none;
+}
+
+.gantt .bar-wrapper.is-spacer {
+  display: none;
+}
+
+.gantt-demo .gantt .bar-wrapper.is-overdue .bar {
+  fill: var(--color-overdue);
+}
+
+.gantt-demo .gantt .bar-wrapper.is-overdue .bar-progress {
+  fill: var(--color-overdue-strong);
+}
+
+.gantt-demo .gantt .bar-wrapper.is-done .bar {
+  fill: #a7f3d0;
+}
+
+.gantt-demo .gantt .bar-wrapper.is-done .bar-progress {
+  fill: #065f46;
+}
+
+.gantt-demo .gantt .holiday-highlight {
+  pointer-events: none;
+}
+
+.gantt .bar-wrapper:not(.is-spacer) {
+  cursor: pointer;
+}
+
+#gantt-chart,
+#loading {
+  position: relative;
+  min-width: 720px;
+  min-height: 220px;
+}
+
+.gantt-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  margin: 0;
+  padding: 24px;
+  color: #5a6a7a;
+  text-align: center;
+}
+
+.gantt-container {
+  position: relative;
+}
+
+.gantt-demo .gantt-container .current-highlight,
+.gantt-demo .gantt-container .current-ball-highlight {
+  background: #dc2626;
+}
+
+.gantt-container .lower-text,
+.gantt-container .upper-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spacer-hit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.spacer-hit:hover {
+  background: rgba(43, 127, 232, 0.08);
+}

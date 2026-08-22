@@ -1,0 +1,241 @@
+/* 案件ワークスペース: バー・ツールバー・画面切替・分割 */
+
+.gantt-demo {
+  max-width: none;
+  margin: 0;
+  padding: 24px var(--page-gutter) 48px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+.project-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.project-select-label {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #24486f;
+}
+
+.project-bar select {
+  min-height: 40px;
+  min-width: 220px;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #afc1d6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1a2332;
+  font: inherit;
+}
+
+.project-bar button,
+.project-menu-panel button,
+.view-controls button,
+.form-actions button,
+.task-row-actions button,
+.today-btn,
+.timeline-toggle,
+.add-task-btn,
+#undo-btn {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid #afc1d6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #24486f;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.project-bar button:disabled,
+.add-task-btn:disabled,
+.today-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.project-menu {
+  position: relative;
+}
+
+#project-menu-btn {
+  min-width: 40px;
+  padding: 8px 12px;
+}
+
+.project-menu-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 160px;
+  padding: 6px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.project-menu-panel button {
+  display: block;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  font-weight: 700;
+}
+
+.project-menu-panel button:hover {
+  background: var(--color-bg);
+}
+
+.project-menu-panel .is-danger {
+  color: #9b1c1c;
+  border-color: transparent;
+  background: transparent;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.toolbar-view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin: 0;
+}
+
+.view-controls button {
+  border-radius: 0;
+}
+
+.view-controls button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.view-controls button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+
+.view-controls button + button {
+  margin-left: -1px;
+}
+
+.view-controls button[aria-pressed="true"] {
+  position: relative;
+  z-index: 1;
+  border-color: #1554a0;
+  background: #2b7fe8;
+  color: #ffffff;
+}
+
+.gantt-demo[data-workspace-view="gantt"] .calendar-board,
+.gantt-demo[data-workspace-view="gantt"] .task-board,
+.gantt-demo[data-workspace-view="calendar"] .gantt-board,
+.gantt-demo[data-workspace-view="calendar"] .task-board,
+.gantt-demo[data-workspace-view="calendar"] #gantt-mode-controls,
+.gantt-demo[data-workspace-view="calendar"] #scroll-today-btn,
+.gantt-demo[data-workspace-view="tasks"] .gantt-board,
+.gantt-demo[data-workspace-view="tasks"] .calendar-board,
+.gantt-demo[data-workspace-view="tasks"] #gantt-mode-controls,
+.gantt-demo[data-workspace-view="tasks"] #scroll-today-btn {
+  display: none;
+}
+
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 1.5em;
+  margin: 12px 0 24px;
+}
+
+#undo-btn {
+  min-height: 32px;
+  padding: 4px 12px;
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.breadcrumb-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.breadcrumb a {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.breadcrumb a:hover,
+.breadcrumb a:focus-visible {
+  text-decoration: underline;
+}
+
+.breadcrumb-sep {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.timeline-toggle {
+  flex-shrink: 0;
+}
+
+.timeline-toggle[aria-pressed="true"] {
+  border-color: #1554a0;
+  background: var(--color-accent-bg);
+  color: #1554a0;
+}
+
+.workspace-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.gantt-demo[data-timeline="open"] .workspace-split {
+  grid-template-columns: minmax(0, 1fr) var(--timeline-width);
+}
+
+.gantt-demo[data-timeline="closed"] .timeline-pane {
+  display: none;
+}
+
+.workspace-main {
+  min-width: 0;
+}

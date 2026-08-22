@@ -1,0 +1,17 @@
+<dialog id="project-modal" aria-labelledby="project-form-heading">
+  <div class="task-modal-inner">
+    <button type="button" class="modal-close-btn" id="project-modal-close-btn" aria-label="閉じる">×</button>
+    <h2 id="project-form-heading">プロジェクトを追加</h2>
+    <form id="project-form">
+      <input type="hidden" id="project-edit-id" name="id">
+      <label>
+        名前
+        <input type="text" id="project-name" name="name" required maxlength="80">
+      </label>
+      <div class="form-actions">
+        <button type="button" id="project-cancel-btn">キャンセル</button>
+        <button type="submit" id="project-save-btn">追加</button>
+      </div>
+    </form>
+  </div>
+</dialog>

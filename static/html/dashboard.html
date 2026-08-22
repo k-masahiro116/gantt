@@ -1,0 +1,40 @@
+<main id="page-dashboard" class="dash-page" hidden>
+  <header class="app-bar">
+    <h1>日程管理</h1>
+    <button type="button" class="add-task-btn" id="dash-add-project-btn">プロジェクトを追加</button>
+  </header>
+  <p class="today-label" id="dash-today-label"></p>
+  <p id="dash-status" role="status" aria-live="polite"></p>
+
+  <div id="dash-empty" hidden>
+    <p class="dash-empty-copy">プロジェクトを追加すると、工程が見えるようになります。</p>
+  </div>
+
+  <div id="dash-content" hidden>
+    <section class="summary" aria-label="全体の状況">
+      <dl class="summary-item">
+        <dt>プロジェクト</dt>
+        <dd id="dash-count-projects">0</dd>
+      </dl>
+      <dl class="summary-item is-overdue">
+        <dt>遅延</dt>
+        <dd id="dash-count-overdue">0</dd>
+      </dl>
+      <dl class="summary-item">
+        <dt>今日かかっている</dt>
+        <dd id="dash-count-today">0</dd>
+      </dl>
+    </section>
+
+    <section class="section" aria-labelledby="today-heading">
+      <h2 id="today-heading">今日やること</h2>
+      <p class="empty-note" id="dash-today-empty" hidden>今日かかるタスクと遅延はありません。</p>
+      <ul class="today-list" id="dash-today-list"></ul>
+    </section>
+
+    <section class="section" aria-labelledby="projects-heading">
+      <h2 id="projects-heading">プロジェクト</h2>
+      <ul class="project-list" id="dash-project-list"></ul>
+    </section>
+  </div>
+</main>

@@ -258,6 +258,10 @@
       font-size: 13px;
     }
 
+    .mock-note a {
+      color: var(--color-accent);
+    }
+
     @media (max-width: 640px) {
       .summary {
         grid-template-columns: 1fr;
@@ -277,7 +281,7 @@
       <button type="button" class="add-btn">プロジェクトを追加</button>
     </header>
     <p class="today-label">2026年8月22日（土）</p>
-    <p class="mock-note">これは設計モックです。リンク先のガントはまだつながっていません。仕様は dashboard.md を見てください。</p>
+    <p class="mock-note">ダッシュボードの見た目確認用モックです。サーバー不要。操作は動きません。仕様の正は <a href="./dashboard.md">dashboard.md</a>。文書の役割は <a href="./README.md">設計資料</a>。</p>
 
     <section class="summary" aria-label="全体の状況">
       <dl class="summary-item">

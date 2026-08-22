@@ -8,7 +8,7 @@ import uuid
 from datetime import date, datetime
 from pathlib import Path
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, render_template, request
 
 ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "data" / "tasks.json"
@@ -17,7 +17,12 @@ BACKUP_DIR = ROOT / "data" / "backups"
 BACKUP_KEEP = 10
 STATIC_DIR = ROOT / "static"
 
-app = Flask(__name__, static_folder=str(STATIC_DIR), static_url_path="/static")
+app = Flask(
+    __name__,
+    static_folder=str(STATIC_DIR),
+    static_url_path="/static",
+    template_folder=str(STATIC_DIR / "html"),
+)
 _lock = threading.Lock()
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -63,6 +68,13 @@ def parse_row_type(value: object) -> str:
     return text
 
 
+def parse_kind(value: object) -> str:
+    text = str(value or "").strip().lower()
+    if text not in ("leave", "holiday"):
+        raise ApiError("kind は leave または holiday です")
+    return text
+
+
 def parse_index(value: object, length: int) -> int | None:
     if value is None:
         return None
@@ -88,6 +100,10 @@ def is_spacer(task: dict) -> bool:
 
 def real_tasks(tasks: list[dict]) -> list[dict]:
     return [task for task in tasks if not is_spacer(task)]
+
+
+def work_tasks(tasks: list[dict]) -> list[dict]:
+    return real_tasks(tasks)
 
 
 def spacer_dates(tasks: list[dict], raw: dict) -> tuple[str, str]:
@@ -132,6 +148,16 @@ def public_task(task: dict) -> dict:
     }
 
 
+def public_day_off(item: dict) -> dict:
+    return {
+        "id": item["id"],
+        "kind": item["kind"],
+        "name": item["name"],
+        "start": item["start"],
+        "end": item["end"],
+    }
+
+
 def public_project(project: dict) -> dict:
     tasks = project.get("tasks") if isinstance(project.get("tasks"), list) else []
     return {
@@ -149,6 +175,14 @@ def all_task_ids(payload: dict) -> set[str]:
     return ids
 
 
+def all_entity_ids(payload: dict) -> set[str]:
+    ids = all_task_ids(payload)
+    for project in payload["projects"]:
+        for item in project.get("days_off", []):
+            ids.add(item["id"])
+    return ids
+
+
 def find_project(payload: dict, project_id: str) -> dict | None:
     return next((project for project in payload["projects"] if project["id"] == project_id), None)
 
@@ -161,7 +195,85 @@ def find_task_location(payload: dict, task_id: str) -> tuple[dict | None, dict |
     return None, None
 
 
+def find_day_off_location(payload: dict, item_id: str) -> tuple[dict | None, dict | None]:
+    for project in payload["projects"]:
+        for item in project.get("days_off", []):
+            if item["id"] == item_id:
+                return project, item
+    return None, None
+
+
+def normalize_day_off(raw: dict, *, item_id: str, kind: str | None = None) -> dict:
+    parsed_kind = parse_kind(kind or raw.get("kind"))
+    default_name = "休日" if parsed_kind == "holiday" else "休暇"
+    name = parse_name(raw.get("name") or default_name)
+    start = parse_date(raw.get("start"), "start")
+    end = parse_date(raw.get("end"), "end")
+    if end < start:
+        raise ApiError("end は start 以降の日付にしてください")
+    return {
+        "id": item_id,
+        "kind": parsed_kind,
+        "name": name,
+        "start": start,
+        "end": end,
+    }
+
+
+def try_normalize_day_off(raw: dict, *, item_id: str, kind: str | None = None) -> dict | None:
+    try:
+        return normalize_day_off(raw, item_id=item_id, kind=kind)
+    except ApiError:
+        return None
+
+
+def unique_entity_id(seed: str, prefix: str, used_ids: set[str]) -> str:
+    item_id = slug_id(seed, prefix)
+    while item_id in used_ids:
+        item_id = slug_id(seed, prefix)
+    used_ids.add(item_id)
+    return item_id
+
+
+def migrate_project_rows(raw: dict, used_ids: set[str]) -> tuple[list[dict], list[dict]]:
+    raw_tasks = raw.get("tasks") if isinstance(raw.get("tasks"), list) else []
+    raw_offs = raw.get("days_off") if isinstance(raw.get("days_off"), list) else []
+    tasks: list[dict] = []
+    pending_offs: list[tuple[str | None, dict]] = []
+
+    for task in raw_tasks:
+        if not isinstance(task, dict):
+            continue
+        row_type = str(task.get("row_type") or "task").strip().lower()
+        if row_type in ("leave", "holiday"):
+            pending_offs.append((row_type, task))
+            continue
+        tasks.append(task)
+        task_id = str(task.get("id") or "").strip()
+        if task_id:
+            used_ids.add(task_id)
+
+    days_off: list[dict] = []
+    for raw_off in raw_offs:
+        if isinstance(raw_off, dict):
+            pending_offs.append((None, raw_off))
+
+    for kind, raw_off in pending_offs:
+        seed_kind = kind or str(raw_off.get("kind") or "leave").strip().lower()
+        prefix = seed_kind if seed_kind in ("leave", "holiday") else "leave"
+        item_id = str(raw_off.get("id") or "").strip()
+        if not item_id or not ID_RE.fullmatch(item_id) or item_id in used_ids:
+            item_id = unique_entity_id(str(raw_off.get("name") or prefix), prefix, used_ids)
+        else:
+            used_ids.add(item_id)
+        item = try_normalize_day_off(raw_off, item_id=item_id, kind=kind)
+        if item is not None:
+            days_off.append(item)
+    return tasks, days_off
+
+
 def normalize_payload(payload: dict) -> dict:
+    used_ids: set[str] = set()
     if isinstance(payload.get("projects"), list):
         projects = []
         seen_ids: set[str] = set()
@@ -170,22 +282,25 @@ def normalize_payload(payload: dict) -> dict:
                 continue
             project_id = str(raw.get("id") or "").strip()
             name = str(raw.get("name") or "").strip() or "無題のプロジェクト"
-            tasks = raw.get("tasks") if isinstance(raw.get("tasks"), list) else []
             if not project_id or not ID_RE.fullmatch(project_id):
                 project_id = slug_id(name, "project")
             while project_id in seen_ids:
                 project_id = slug_id(name, "project")
             seen_ids.add(project_id)
-            projects.append({"id": project_id, "name": name, "tasks": tasks})
+            tasks, days_off = migrate_project_rows(raw, used_ids)
+            projects.append(
+                {"id": project_id, "name": name, "tasks": tasks, "days_off": days_off}
+            )
         return {"projects": projects}
 
-    tasks = payload.get("tasks") if isinstance(payload.get("tasks"), list) else []
+    tasks, days_off = migrate_project_rows(payload, used_ids)
     return {
         "projects": [
             {
                 "id": DEFAULT_PROJECT_ID,
                 "name": DEFAULT_PROJECT_NAME,
                 "tasks": tasks,
+                "days_off": days_off,
             }
         ]
     }
@@ -214,6 +329,18 @@ def rotate_backup() -> None:
         old.unlink(missing_ok=True)
 
 
+def has_legacy_off_tasks(payload: dict) -> bool:
+    projects = payload.get("projects") if isinstance(payload.get("projects"), list) else None
+    task_lists = [project.get("tasks") for project in projects] if projects is not None else [payload.get("tasks")]
+    for tasks in task_lists:
+        if not isinstance(tasks, list):
+            continue
+        for task in tasks:
+            if isinstance(task, dict) and str(task.get("row_type") or "").strip().lower() in ("leave", "holiday"):
+                return True
+    return False
+
+
 def load_payload() -> dict:
     seed_data_file()
     if not DATA_PATH.exists():
@@ -222,7 +349,11 @@ def load_payload() -> dict:
         payload = json.load(handle)
     if not isinstance(payload, dict):
         raise ApiError("tasks.json の形式が正しくありません", 500)
-    return normalize_payload(payload)
+    should_persist = has_legacy_off_tasks(payload)
+    normalized = normalize_payload(payload)
+    if should_persist:
+        save_payload(normalized)
+    return normalized
 
 
 def save_payload(payload: dict) -> None:
@@ -270,7 +401,7 @@ def has_cycle(tasks: list[dict]) -> bool:
 
 
 def validate_dependencies(task_id: str, dependencies: list[str], tasks: list[dict]) -> None:
-    known_ids = {task["id"] for task in real_tasks(tasks)}
+    known_ids = {task["id"] for task in work_tasks(tasks)}
     for dep_id in dependencies:
         if dep_id == task_id:
             raise ApiError("自分自身を依存先にはできません")
@@ -314,24 +445,28 @@ def handle_api_error(error: ApiError):
     return jsonify({"error": error.message}), error.status
 
 
+def spa_page():
+    return render_template("index.html")
+
+
 @app.get("/")
 def dashboard_page():
-    return send_from_directory(STATIC_DIR, "index.html")
+    return spa_page()
 
 
 @app.get("/project/<project_id>")
 def project_page(project_id: str):
-    return send_from_directory(STATIC_DIR, "index.html")
+    return spa_page()
 
 
 @app.get("/project/<project_id>/calendar")
 def project_calendar_page(project_id: str):
-    return send_from_directory(STATIC_DIR, "index.html")
+    return spa_page()
 
 
 @app.get("/project/<project_id>/tasks")
 def project_tasks_page(project_id: str):
-    return send_from_directory(STATIC_DIR, "index.html")
+    return spa_page()
 
 
 @app.get("/api/dashboard")
@@ -381,7 +516,7 @@ def create_project():
             project_id = slug_id(name, "project")
             while project_id in existing_ids:
                 project_id = slug_id(name, "project")
-        project = {"id": project_id, "name": name, "tasks": []}
+        project = {"id": project_id, "name": name, "tasks": [], "days_off": []}
         payload["projects"].append(project)
         save_payload(payload)
 
@@ -429,10 +564,12 @@ def list_tasks():
         project = find_project(payload, project_id)
         assert project is not None
         tasks = project["tasks"]
+        days_off = project.get("days_off") or []
     return jsonify(
         {
             "project_id": project_id,
             "tasks": [public_task(task) for task in tasks],
+            "days_off": [public_day_off(item) for item in days_off],
         }
     )
 
@@ -453,7 +590,7 @@ def create_task():
         project = find_project(payload, project_id)
         assert project is not None
         tasks = project["tasks"]
-        existing_ids = all_task_ids(payload)
+        existing_ids = all_entity_ids(payload)
 
         if requested_id:
             if requested_id in existing_ids:
@@ -545,6 +682,87 @@ def delete_task(task_id: str):
             task["dependencies"] = join_dependencies(deps)
             remaining.append(task)
         project["tasks"] = remaining
+        save_payload(payload)
+
+    return ("", 204)
+
+
+@app.post("/api/days-off")
+def create_day_off():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise ApiError("JSON オブジェクトを送信してください")
+
+    requested_id = str(body.get("id") or "").strip()
+    if requested_id and not ID_RE.fullmatch(requested_id):
+        raise ApiError("id は英数字、ハイフン、アンダースコアのみ使えます")
+
+    with _lock:
+        payload = load_payload()
+        project_id = resolve_project_id(payload, body.get("project_id"))
+        project = find_project(payload, project_id)
+        assert project is not None
+        if "days_off" not in project or not isinstance(project["days_off"], list):
+            project["days_off"] = []
+        existing_ids = all_entity_ids(payload)
+
+        if requested_id:
+            if requested_id in existing_ids:
+                raise ApiError("同じ id が既にあります", 409)
+            item_id = requested_id
+        else:
+            seed_name = str(body.get("name") or body.get("kind") or "leave")
+            prefix = str(body.get("kind") or "leave").strip().lower()
+            if prefix not in ("leave", "holiday"):
+                prefix = "leave"
+            item_id = slug_id(seed_name, prefix)
+            while item_id in existing_ids:
+                item_id = slug_id(seed_name, prefix)
+
+        item = normalize_day_off(body, item_id=item_id)
+        project["days_off"].append(item)
+        save_payload(payload)
+
+    return jsonify(public_day_off(item)), 201
+
+
+@app.patch("/api/days-off/<item_id>")
+def update_day_off(item_id: str):
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise ApiError("JSON オブジェクトを送信してください")
+    if "id" in body and str(body["id"]) != item_id:
+        raise ApiError("id は変更できません")
+
+    with _lock:
+        payload = load_payload()
+        project, current = find_day_off_location(payload, item_id)
+        if project is None or current is None:
+            raise ApiError("休暇・休日が見つかりません", 404)
+
+        merged = dict(current)
+        for field in ("kind", "name", "start", "end"):
+            if field in body:
+                merged[field] = body[field]
+        updated = normalize_day_off(merged, item_id=item_id)
+        project["days_off"] = [
+            updated if item["id"] == item_id else item for item in project.get("days_off", [])
+        ]
+        save_payload(payload)
+
+    return jsonify(public_day_off(updated))
+
+
+@app.delete("/api/days-off/<item_id>")
+def delete_day_off(item_id: str):
+    with _lock:
+        payload = load_payload()
+        project, current = find_day_off_location(payload, item_id)
+        if project is None or current is None:
+            raise ApiError("休暇・休日が見つかりません", 404)
+        project["days_off"] = [
+            item for item in project.get("days_off", []) if item["id"] != item_id
+        ]
         save_payload(payload)
 
     return ("", 204)
