@@ -2,6 +2,9 @@
 
 function parseRoute() {
   var path = window.location.pathname.replace(/\/+$/, "") || "/";
+  if (path === "/effort") {
+    return { page: "effort", view: null };
+  }
   var calendar = path.match(/^\/project\/([^/]+)\/calendar$/);
   if (calendar) {
     return { page: "gantt", view: "calendar", projectId: decodeURIComponent(calendar[1]) };

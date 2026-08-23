@@ -26,9 +26,80 @@ app = Flask(
 _lock = threading.Lock()
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 DEFAULT_PROJECT_ID = "site-launch"
 DEFAULT_PROJECT_NAME = "サイト公開プロジェクト"
 NAME_MAX_LEN = 80
+NATIONAL_HOLIDAYS = {
+    "2025-01-01": "元日",
+    "2025-01-13": "成人の日",
+    "2025-02-11": "建国記念の日",
+    "2025-02-23": "天皇誕生日",
+    "2025-02-24": "振替休日",
+    "2025-03-20": "春分の日",
+    "2025-04-29": "昭和の日",
+    "2025-05-03": "憲法記念日",
+    "2025-05-04": "みどりの日",
+    "2025-05-05": "こどもの日",
+    "2025-05-06": "振替休日",
+    "2025-07-21": "海の日",
+    "2025-08-11": "山の日",
+    "2025-09-15": "敬老の日",
+    "2025-09-23": "秋分の日",
+    "2025-10-13": "スポーツの日",
+    "2025-11-03": "文化の日",
+    "2025-11-23": "勤労感謝の日",
+    "2025-11-24": "振替休日",
+    "2026-01-01": "元日",
+    "2026-01-12": "成人の日",
+    "2026-02-11": "建国記念の日",
+    "2026-02-23": "天皇誕生日",
+    "2026-03-20": "春分の日",
+    "2026-04-29": "昭和の日",
+    "2026-05-03": "憲法記念日",
+    "2026-05-04": "みどりの日",
+    "2026-05-05": "こどもの日",
+    "2026-05-06": "振替休日",
+    "2026-07-20": "海の日",
+    "2026-08-11": "山の日",
+    "2026-09-21": "敬老の日",
+    "2026-09-23": "秋分の日",
+    "2026-10-12": "スポーツの日",
+    "2026-11-03": "文化の日",
+    "2026-11-23": "勤労感謝の日",
+    "2027-01-01": "元日",
+    "2027-01-11": "成人の日",
+    "2027-02-11": "建国記念の日",
+    "2027-02-23": "天皇誕生日",
+    "2027-03-21": "春分の日",
+    "2027-04-29": "昭和の日",
+    "2027-05-03": "憲法記念日",
+    "2027-05-04": "みどりの日",
+    "2027-05-05": "こどもの日",
+    "2027-07-19": "海の日",
+    "2027-08-11": "山の日",
+    "2027-09-20": "敬老の日",
+    "2027-09-23": "秋分の日",
+    "2027-10-11": "スポーツの日",
+    "2027-11-03": "文化の日",
+    "2027-11-23": "勤労感謝の日",
+    "2028-01-01": "元日",
+    "2028-01-10": "成人の日",
+    "2028-02-11": "建国記念の日",
+    "2028-02-23": "天皇誕生日",
+    "2028-03-20": "春分の日",
+    "2028-04-29": "昭和の日",
+    "2028-05-03": "憲法記念日",
+    "2028-05-04": "みどりの日",
+    "2028-05-05": "こどもの日",
+    "2028-07-17": "海の日",
+    "2028-08-11": "山の日",
+    "2028-09-18": "敬老の日",
+    "2028-09-22": "秋分の日",
+    "2028-10-09": "スポーツの日",
+    "2028-11-03": "文化の日",
+    "2028-11-23": "勤労感謝の日",
+}
 
 
 class ApiError(Exception):
@@ -92,6 +163,155 @@ def parse_name(value: object, field: str = "name") -> str:
     if len(name) > NAME_MAX_LEN:
         raise ApiError(f"{field} は {NAME_MAX_LEN} 文字以内にしてください")
     return name
+
+
+def parse_effort_hours(value: object, field: str) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        hours = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ApiError(f"{field} は 0.5 から 24 の 0.5 刻みで指定してください") from exc
+    if hours < 0.5 or hours > 24 or abs(hours * 2 - round(hours * 2)) > 1e-9:
+        raise ApiError(f"{field} は 0.5 から 24 の 0.5 刻みで指定してください")
+    return round(hours * 2) / 2
+
+
+def parse_month(value: object) -> str:
+    text = str(value or "").strip()
+    if not MONTH_RE.fullmatch(text):
+        raise ApiError("month は YYYY-MM 形式で指定してください")
+    return text
+
+
+def all_days_off(payload: dict) -> list[dict]:
+    items: list[dict] = []
+    for project in payload.get("projects", []):
+        for item in project.get("days_off") or []:
+            if isinstance(item, dict):
+                items.append(item)
+    return items
+
+
+def date_covered_by_off(date_str: str, days_off: list[dict]) -> dict | None:
+    for item in days_off:
+        start = str(item.get("start") or "")
+        end = str(item.get("end") or "")
+        if start and end and start <= date_str <= end:
+            return item
+    return None
+
+
+def is_weekend(date_str: str) -> bool:
+    parsed = date.fromisoformat(date_str)
+    return parsed.weekday() >= 5
+
+
+def is_national_holiday(date_str: str) -> bool:
+    return date_str in NATIONAL_HOLIDAYS
+
+
+def is_effort_blocked(date_str: str, payload: dict) -> bool:
+    return (
+        is_weekend(date_str)
+        or is_national_holiday(date_str)
+        or date_covered_by_off(date_str, all_days_off(payload)) is not None
+    )
+
+
+def effort_block_reason(date_str: str, payload: dict) -> str:
+    covered = date_covered_by_off(date_str, all_days_off(payload))
+    if covered is not None:
+        return str(covered.get("name") or ("休日" if covered.get("kind") == "holiday" else "休暇"))
+    if is_national_holiday(date_str):
+        return NATIONAL_HOLIDAYS[date_str]
+    parsed = date.fromisoformat(date_str)
+    if parsed.weekday() == 6:
+        return "日曜"
+    if parsed.weekday() == 5:
+        return "土曜"
+    return "入力できない日"
+
+
+def real_task_ids(payload: dict) -> set[str]:
+    ids: set[str] = set()
+    for project in payload.get("projects", []):
+        for task in project.get("tasks") or []:
+            if isinstance(task, dict) and not is_spacer(task):
+                task_id = str(task.get("id") or "").strip()
+                if task_id:
+                    ids.add(task_id)
+    return ids
+
+
+def find_effort(payload: dict, effort_id: str) -> dict | None:
+    for row in payload.get("effort") or []:
+        if row.get("id") == effort_id:
+            return row
+    return None
+
+
+def find_effort_by_date_task(payload: dict, date_str: str, task_id: str) -> dict | None:
+    for row in payload.get("effort") or []:
+        if row.get("date") == date_str and row.get("task_id") == task_id:
+            return row
+    return None
+
+
+def public_effort(row: dict) -> dict:
+    return {
+        "id": row["id"],
+        "date": row["date"],
+        "task_id": row["task_id"],
+        "planned": row.get("planned"),
+        "hours": row.get("hours"),
+        "note": row.get("note") or "",
+    }
+
+
+def public_effort_pin(pin: dict) -> dict:
+    return {"month": pin["month"], "task_id": pin["task_id"]}
+
+
+def all_effort_ids(payload: dict) -> set[str]:
+    ids: set[str] = set()
+    for row in payload.get("effort") or []:
+        if isinstance(row, dict):
+            row_id = str(row.get("id") or "").strip()
+            if row_id:
+                ids.add(row_id)
+    return ids
+
+
+def unique_effort_id(payload: dict) -> str:
+    used = all_entity_ids(payload) | all_effort_ids(payload)
+    return unique_entity_id("effort", "eff", used)
+
+
+def drop_empty_effort(row: dict) -> bool:
+    return row.get("planned") is None and row.get("hours") is None
+
+
+def drop_effort_for_tasks(payload: dict, task_ids: set[str]) -> None:
+    payload["effort"] = [
+        row for row in payload.get("effort") or [] if row.get("task_id") not in task_ids
+    ]
+    payload["effort_pins"] = [
+        pin for pin in payload.get("effort_pins") or [] if pin.get("task_id") not in task_ids
+    ]
+
+
+def holidays_between(start: str | None, end: str | None) -> dict[str, str]:
+    if not start and not end:
+        return dict(NATIONAL_HOLIDAYS)
+    items = {}
+    for day, name in NATIONAL_HOLIDAYS.items():
+        if start and day < start:
+            continue
+        if end and day > end:
+            continue
+        items[day] = name
+    return items
 
 
 def is_spacer(task: dict) -> bool:
@@ -272,6 +492,92 @@ def migrate_project_rows(raw: dict, used_ids: set[str]) -> tuple[list[dict], lis
     return tasks, days_off
 
 
+def normalize_effort_list(raw_effort: object, payload: dict) -> list[dict]:
+    if not isinstance(raw_effort, list):
+        return []
+    known_tasks = real_task_ids(payload)
+    used_ids = all_entity_ids(payload)
+    seen_keys: set[tuple[str, str]] = set()
+    rows: list[dict] = []
+    for raw in raw_effort:
+        if not isinstance(raw, dict):
+            continue
+        try:
+            date_str = parse_date(raw.get("date"), "date")
+        except ApiError:
+            continue
+        task_id = str(raw.get("task_id") or "").strip()
+        if not task_id or task_id not in known_tasks:
+            continue
+        if is_effort_blocked(date_str, payload):
+            continue
+        try:
+            planned = parse_effort_hours(raw.get("planned"), "planned") if "planned" in raw else None
+            hours = parse_effort_hours(raw.get("hours"), "hours") if "hours" in raw else None
+        except ApiError:
+            continue
+        if planned is None and hours is None:
+            continue
+        key = (date_str, task_id)
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        row_id = str(raw.get("id") or "").strip()
+        if not row_id or not ID_RE.fullmatch(row_id) or row_id in used_ids:
+            row_id = unique_entity_id("effort", "eff", used_ids)
+        else:
+            used_ids.add(row_id)
+        rows.append(
+            {
+                "id": row_id,
+                "date": date_str,
+                "task_id": task_id,
+                "planned": planned,
+                "hours": hours,
+                "note": str(raw.get("note") or ""),
+            }
+        )
+    return rows
+
+
+def normalize_effort_pins(raw_pins: object, payload: dict) -> list[dict]:
+    if not isinstance(raw_pins, list):
+        return []
+    known_tasks = real_task_ids(payload)
+    seen: set[tuple[str, str]] = set()
+    pins: list[dict] = []
+    for raw in raw_pins:
+        if not isinstance(raw, dict):
+            continue
+        try:
+            month = parse_month(raw.get("month"))
+        except ApiError:
+            continue
+        task_id = str(raw.get("task_id") or "").strip()
+        if not task_id or task_id not in known_tasks:
+            continue
+        key = (month, task_id)
+        if key in seen:
+            continue
+        seen.add(key)
+        pins.append({"month": month, "task_id": task_id})
+    return pins
+
+
+def attach_effort(payload: dict, raw: dict) -> dict:
+    payload["effort"] = normalize_effort_list(raw.get("effort"), payload)
+    payload["effort_pins"] = normalize_effort_pins(raw.get("effort_pins"), payload)
+    return payload
+
+
+def effort_needs_persist(raw: dict, normalized: dict) -> bool:
+    if not isinstance(raw.get("effort"), list) and not isinstance(raw.get("effort_pins"), list):
+        return False
+    return raw.get("effort") != normalized.get("effort") or raw.get("effort_pins") != normalized.get(
+        "effort_pins"
+    )
+
+
 def normalize_payload(payload: dict) -> dict:
     used_ids: set[str] = set()
     if isinstance(payload.get("projects"), list):
@@ -291,19 +597,22 @@ def normalize_payload(payload: dict) -> dict:
             projects.append(
                 {"id": project_id, "name": name, "tasks": tasks, "days_off": days_off}
             )
-        return {"projects": projects}
+        return attach_effort({"projects": projects}, payload)
 
     tasks, days_off = migrate_project_rows(payload, used_ids)
-    return {
-        "projects": [
-            {
-                "id": DEFAULT_PROJECT_ID,
-                "name": DEFAULT_PROJECT_NAME,
-                "tasks": tasks,
-                "days_off": days_off,
-            }
-        ]
-    }
+    return attach_effort(
+        {
+            "projects": [
+                {
+                    "id": DEFAULT_PROJECT_ID,
+                    "name": DEFAULT_PROJECT_NAME,
+                    "tasks": tasks,
+                    "days_off": days_off,
+                }
+            ]
+        },
+        payload,
+    )
 
 
 def seed_data_file() -> None:
@@ -351,7 +660,7 @@ def load_payload() -> dict:
         raise ApiError("tasks.json の形式が正しくありません", 500)
     should_persist = has_legacy_off_tasks(payload)
     normalized = normalize_payload(payload)
-    if should_persist:
+    if should_persist or effort_needs_persist(payload, normalized):
         save_payload(normalized)
     return normalized
 
@@ -469,6 +778,97 @@ def project_tasks_page(project_id: str):
     return spa_page()
 
 
+@app.get("/effort")
+def effort_page():
+    return spa_page()
+
+
+def require_json_object() -> dict:
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise ApiError("JSON オブジェクトを送信してください")
+    return body
+
+
+def effort_board_payload(payload: dict, from_date: str | None, to_date: str | None) -> dict:
+    effort_rows = [
+        public_effort(row)
+        for row in payload.get("effort") or []
+        if (not from_date or row["date"] >= from_date) and (not to_date or row["date"] <= to_date)
+    ]
+    projects = []
+    for project in payload.get("projects") or []:
+        projects.append(
+            {
+                "id": project["id"],
+                "name": project["name"],
+                "tasks": [
+                    public_task(task)
+                    for task in project.get("tasks") or []
+                    if not is_spacer(task)
+                ],
+                "days_off": [public_day_off(item) for item in project.get("days_off") or []],
+            }
+        )
+    return {
+        "from": from_date,
+        "to": to_date,
+        "holidays": dict(NATIONAL_HOLIDAYS),
+        "effort": effort_rows,
+        "effort_pins": [public_effort_pin(pin) for pin in payload.get("effort_pins") or []],
+        "projects": projects,
+    }
+
+
+def upsert_effort_row(payload: dict, body: dict, current: dict | None) -> dict:
+    date_str = parse_date(body["date"] if "date" in body else (current or {}).get("date"), "date")
+    task_id = str(body.get("task_id") or (current or {}).get("task_id") or "").strip()
+    if not task_id:
+        raise ApiError("task_id は必須です")
+    if task_id not in real_task_ids(payload):
+        raise ApiError("タスクが見つかりません", 404)
+    if is_effort_blocked(date_str, payload):
+        raise ApiError(f"{effort_block_reason(date_str, payload)}のため工数を入力できません")
+
+    other = find_effort_by_date_task(payload, date_str, task_id)
+    if current is not None and other is not None and other is not current:
+        payload["effort"] = [row for row in payload["effort"] if row is not other]
+        other = None
+    existing = current or other
+    planned = existing.get("planned") if existing else None
+    hours = existing.get("hours") if existing else None
+    note = existing.get("note") if existing else ""
+    if "planned" in body:
+        planned = parse_effort_hours(body.get("planned"), "planned")
+    if "hours" in body:
+        hours = parse_effort_hours(body.get("hours"), "hours")
+    if "note" in body:
+        note = str(body.get("note") or "")
+    if planned is None and hours is None:
+        if existing:
+            payload["effort"] = [row for row in payload["effort"] if row is not existing]
+        return {"deleted": True, "id": existing["id"] if existing else None}
+
+    if existing:
+        existing["date"] = date_str
+        existing["task_id"] = task_id
+        existing["planned"] = planned
+        existing["hours"] = hours
+        existing["note"] = note
+        return existing
+
+    row = {
+        "id": unique_effort_id(payload),
+        "date": date_str,
+        "task_id": task_id,
+        "planned": planned,
+        "hours": hours,
+        "note": note,
+    }
+    payload.setdefault("effort", []).append(row)
+    return row
+
+
 @app.get("/api/dashboard")
 def dashboard_data():
     with _lock:
@@ -550,7 +950,13 @@ def delete_project(project_id: str):
         project = find_project(payload, project_id)
         if project is None:
             raise ApiError("プロジェクトが見つかりません", 404)
+        task_ids = {
+            task["id"]
+            for task in project.get("tasks") or []
+            if isinstance(task, dict) and task.get("id")
+        }
         payload["projects"] = [item for item in payload["projects"] if item["id"] != project_id]
+        drop_effort_for_tasks(payload, task_ids)
         save_payload(payload)
 
     return ("", 204)
@@ -682,6 +1088,7 @@ def delete_task(task_id: str):
             task["dependencies"] = join_dependencies(deps)
             remaining.append(task)
         project["tasks"] = remaining
+        drop_effort_for_tasks(payload, {task_id})
         save_payload(payload)
 
     return ("", 204)
@@ -765,6 +1172,102 @@ def delete_day_off(item_id: str):
         ]
         save_payload(payload)
 
+    return ("", 204)
+
+
+@app.get("/api/effort")
+def list_effort():
+    from_raw = request.args.get("from")
+    to_raw = request.args.get("to")
+    from_date = parse_date(from_raw, "from") if from_raw else None
+    to_date = parse_date(to_raw, "to") if to_raw else None
+    if from_date and to_date and to_date < from_date:
+        raise ApiError("to は from 以降の日付にしてください")
+    with _lock:
+        payload = load_payload()
+        body = effort_board_payload(payload, from_date, to_date)
+    return jsonify(body)
+
+
+@app.post("/api/effort")
+def create_effort():
+    body = require_json_object()
+    if "date" not in body or "task_id" not in body:
+        raise ApiError("date と task_id は必須です")
+    with _lock:
+        payload = load_payload()
+        row = upsert_effort_row(payload, body, None)
+        save_payload(payload)
+    if row.get("deleted"):
+        return jsonify({"deleted": True, "id": row.get("id")})
+    return jsonify(public_effort(row)), 201
+
+
+@app.patch("/api/effort/<effort_id>")
+def update_effort(effort_id: str):
+    body = require_json_object()
+    if "id" in body and str(body["id"]) != effort_id:
+        raise ApiError("id は変更できません")
+    with _lock:
+        payload = load_payload()
+        current = find_effort(payload, effort_id)
+        if current is None:
+            raise ApiError("工数記録が見つかりません", 404)
+        row = upsert_effort_row(payload, body, current)
+        save_payload(payload)
+    if row.get("deleted"):
+        return jsonify({"deleted": True, "id": effort_id})
+    return jsonify(public_effort(row))
+
+
+@app.delete("/api/effort/<effort_id>")
+def delete_effort(effort_id: str):
+    with _lock:
+        payload = load_payload()
+        current = find_effort(payload, effort_id)
+        if current is None:
+            raise ApiError("工数記録が見つかりません", 404)
+        payload["effort"] = [row for row in payload["effort"] if row["id"] != effort_id]
+        save_payload(payload)
+    return ("", 204)
+
+
+@app.post("/api/effort-pins")
+def create_effort_pin():
+    body = require_json_object()
+    month = parse_month(body.get("month"))
+    task_id = str(body.get("task_id") or "").strip()
+    if not task_id:
+        raise ApiError("task_id は必須です")
+    with _lock:
+        payload = load_payload()
+        if task_id not in real_task_ids(payload):
+            raise ApiError("タスクが見つかりません", 404)
+        pins = payload.setdefault("effort_pins", [])
+        if not any(pin["month"] == month and pin["task_id"] == task_id for pin in pins):
+            pins.append({"month": month, "task_id": task_id})
+        save_payload(payload)
+    return jsonify({"month": month, "task_id": task_id}), 201
+
+
+@app.delete("/api/effort-pins")
+def delete_effort_pin():
+    body = require_json_object()
+    month = parse_month(body.get("month"))
+    task_id = str(body.get("task_id") or "").strip()
+    if not task_id:
+        raise ApiError("task_id は必須です")
+    with _lock:
+        payload = load_payload()
+        before = len(payload.get("effort_pins") or [])
+        payload["effort_pins"] = [
+            pin
+            for pin in payload.get("effort_pins") or []
+            if not (pin["month"] == month and pin["task_id"] == task_id)
+        ]
+        if len(payload["effort_pins"]) == before:
+            raise ApiError("ピンが見つかりません", 404)
+        save_payload(payload)
     return ("", 204)
 
 

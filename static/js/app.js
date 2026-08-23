@@ -3,14 +3,22 @@
 function boot() {
   var route = parseRoute();
   pageDashboard.hidden = route.page !== "dashboard";
+  pageEffort.hidden = route.page !== "effort";
   pageGantt.hidden = route.page !== "gantt";
   closeProjectMenu();
   closeCalendarDialog();
+  closeEffortDialogs();
   if (route.page === "dashboard") {
     document.title = "日程管理";
     closeTaskModal();
     hideTaskPopup();
     return loadDashboard();
+  }
+  if (route.page === "effort") {
+    document.title = "工数 — 日程管理";
+    closeTaskModal();
+    hideTaskPopup();
+    return loadEffort();
   }
   applyWorkspaceView();
   applyTimelinePane(readTimelineOpen());
@@ -141,6 +149,7 @@ document.addEventListener("keydown", function (event) {
     if (calOverlay.classList.contains("is-open")) {
       closeCalendarDialog();
     }
+    closeEffortDialogs();
     hideTaskPopup();
   }
 });

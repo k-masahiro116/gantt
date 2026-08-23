@@ -11,12 +11,17 @@
   <link rel="stylesheet" href="/static/css/tasks.css">
   <link rel="stylesheet" href="/static/css/timeline.css">
   <link rel="stylesheet" href="/static/css/dashboard.css">
+  <link rel="stylesheet" href="/static/css/effort.css">
   <link rel="stylesheet" href="/static/css/modal.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@1.2.2/dist/frappe-gantt.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
   <script src="https://cdn.jsdelivr.net/npm/frappe-gantt@1.2.2/dist/frappe-gantt.umd.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/l10n/ja.min.js"></script>
 </head>
 <body>
   {% include "dashboard.html" %}
+  {% include "effort.html" %}
   {% include "workspace.html" %}
   {% include "calendar-dialog.html" %}
   {% include "project-modal.html" %}
@@ -38,6 +43,7 @@
   <script src="/static/js/timeline.js"></script>
   <script src="/static/js/dashboard.js"></script>
   <script src="/static/js/workspace.js"></script>
+  <script src="/static/js/effort.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>

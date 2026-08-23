@@ -27,9 +27,9 @@
     }
 
     .page {
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 24px var(--page-gutter) 64px;
+      max-width: none;
+      margin: 0;
+      padding: 24px var(--page-gutter) 48px;
     }
 
     .app-bar {
@@ -52,6 +52,20 @@
       font-size: 14px;
     }
 
+    .app-bar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .effort-link {
+      color: var(--color-accent);
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
     .add-btn {
       min-height: 40px;
       padding: 8px 16px;
@@ -66,9 +80,153 @@
 
     .summary {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 12px;
       margin: 0 0 32px;
+    }
+
+    .dash-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.75fr);
+      gap: 24px 32px;
+      align-items: start;
+    }
+
+    .dash-panel {
+      padding: 16px 18px;
+      background: #fff;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+    }
+
+    .dash-panel h2 {
+      margin: 0 0 6px;
+    }
+
+    .dash-panel-note {
+      margin: 0 0 14px;
+      color: #5a6a7a;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    a.dash-panel--effort {
+      display: block;
+      color: inherit;
+      text-decoration: none;
+      border-color: #afc1d6;
+      cursor: pointer;
+    }
+
+    a.dash-panel--effort:hover,
+    a.dash-panel--effort:focus-visible {
+      border-color: var(--color-accent);
+      background: var(--color-accent-bg);
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+
+    .dash-effort-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+
+    .dash-effort-head h2 { margin: 0; }
+
+    .dash-effort-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 0;
+    }
+
+    .dash-effort-stats div { margin: 0; }
+    .dash-effort-stats dt {
+      margin: 0 0 4px;
+      color: #5a6a7a;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .dash-effort-stats dd {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .dash-side-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .dash-side-list li + li {
+      border-top: 1px solid var(--color-border);
+      padding-top: 10px;
+      margin-top: 10px;
+    }
+
+    .dash-side-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px 10px;
+    }
+
+    .dash-side-row .name { font-weight: 700; }
+    .dash-side-row .when,
+    .dash-side-row .project { color: #5a6a7a; font-size: 12px; }
+    .dash-side-row .when { margin-left: auto; }
+
+    .dash-mix { display: grid; gap: 10px; }
+    .dash-mix-row {
+      display: grid;
+      grid-template-columns: 4.5em 1fr 2.5em;
+      gap: 8px;
+      align-items: center;
+      font-size: 13px;
+    }
+    .dash-mix-row dt { margin: 0; color: #5a6a7a; font-weight: 700; }
+    .dash-mix-row dd { margin: 0; text-align: right; font-weight: 700; }
+    .dash-mix-track { height: 8px; overflow: hidden; background: #e8eef5; border-radius: 999px; }
+    .dash-mix-fill { height: 100%; border-radius: 999px; background: var(--color-accent); }
+    .dash-mix-fill.is-todo { background: #9aa5b4; }
+    .dash-mix-fill.is-done { background: #059669; }
+
+    .dash-span { display: grid; gap: 12px; }
+    .dash-span-name { font-size: 13px; font-weight: 700; }
+    .dash-span-track {
+      position: relative;
+      height: 14px;
+      background: #eef2f7;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .dash-span-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 8%;
+      width: 70%;
+      background: #c5dbf7;
+      border-radius: 999px;
+    }
+    .dash-span-today {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 42%;
+      width: 2px;
+      background: var(--color-accent);
+    }
+    .dash-span-axis {
+      display: flex;
+      justify-content: space-between;
+      color: #5a6a7a;
+      font-size: 11px;
     }
 
     .summary-item {
@@ -262,9 +420,13 @@
       color: var(--color-accent);
     }
 
+    @media (max-width: 960px) {
+      .dash-grid { grid-template-columns: 1fr; }
+    }
+
     @media (max-width: 640px) {
       .summary {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr 1fr;
       }
 
       .today-row .project {
@@ -278,7 +440,10 @@
   <main class="page">
     <header class="app-bar">
       <h1>日程管理</h1>
-      <button type="button" class="add-btn">プロジェクトを追加</button>
+      <div class="app-bar-actions">
+        <a class="effort-link" href="./effort-mock.html">工数</a>
+        <button type="button" class="add-btn">プロジェクトを追加</button>
+      </div>
     </header>
     <p class="today-label">2026年8月22日（土）</p>
     <p class="mock-note">ダッシュボードの見た目確認用モックです。サーバー不要。操作は動きません。仕様の正は <a href="./dashboard.md">dashboard.md</a>。文書の役割は <a href="./README.md">設計資料</a>。</p>
@@ -296,8 +461,14 @@
         <dt>今日かかっている</dt>
         <dd>1</dd>
       </dl>
+      <dl class="summary-item">
+        <dt>全体の進捗</dt>
+        <dd>54%</dd>
+      </dl>
     </section>
 
+    <div class="dash-grid">
+    <div class="dash-main">
     <section class="section" aria-labelledby="today-heading">
       <h2 id="today-heading">今日やること</h2>
       <ul class="today-list">
@@ -360,6 +531,65 @@
         </li>
       </ul>
     </section>
+    </div>
+    <aside class="dash-aside" aria-label="見通し">
+      <section class="section">
+        <a class="dash-panel dash-panel--effort" href="./effort-mock.html">
+          <div class="dash-effort-head">
+            <h2>工数計画</h2>
+            <span class="open-label">開く</span>
+          </div>
+          <p class="dash-panel-note">左は案件の日程です。今月どれだけ使うかは工数で見ます。計画は月次計画、実績は記録です。</p>
+          <dl class="dash-effort-stats">
+            <div>
+              <dt>今月の実績</dt>
+              <dd>11.5 H</dd>
+            </div>
+            <div>
+              <dt>月の目安</dt>
+              <dd>133 H</dd>
+            </div>
+          </dl>
+        </a>
+      </section>
+      <section class="section dash-panel">
+        <h2>状態</h2>
+        <p class="dash-panel-note">未着手・対応中・完了の件数。今日どれから手を付けるかの目安です。</p>
+        <dl class="dash-mix">
+          <div class="dash-mix-row"><dt>未着手</dt><div class="dash-mix-track"><div class="dash-mix-fill is-todo" style="width:29%"></div></div><dd>2</dd></div>
+          <div class="dash-mix-row"><dt>対応中</dt><div class="dash-mix-track"><div class="dash-mix-fill" style="width:43%"></div></div><dd>3</dd></div>
+          <div class="dash-mix-row"><dt>完了</dt><div class="dash-mix-track"><div class="dash-mix-fill is-done" style="width:29%"></div></div><dd>2</dd></div>
+        </dl>
+      </section>
+      <section class="section dash-panel">
+        <h2>今週終わる</h2>
+        <p class="dash-panel-note">月曜から日曜までに終了日がある、まだ終わっていないタスクです。</p>
+        <ul class="dash-side-list">
+          <li><div class="dash-side-row"><span class="name">コンテンツ作成</span><span class="project">サイト公開</span><span class="when">8/28</span></div></li>
+        </ul>
+      </section>
+      <section class="section dash-panel">
+        <h2>次の締め切り</h2>
+        <p class="dash-panel-note">今日以降に終わる未完了タスクを、近い順に出します。</p>
+        <ul class="dash-side-list">
+          <li><div class="dash-side-row"><span class="name">コンテンツ作成</span><span class="project">サイト公開</span><span class="when">8/28</span></div></li>
+          <li><div class="dash-side-row"><span class="name">実装</span><span class="project">サイト公開</span><span class="when">9/4</span></div></li>
+          <li><div class="dash-side-row"><span class="name">動作確認</span><span class="project">サイト公開</span><span class="when">9/16</span></div></li>
+        </ul>
+      </section>
+      <section class="section dash-panel">
+        <h2>案件の期間</h2>
+        <p class="dash-panel-note">案件ごとの開始〜終了と、今日の位置です。ガントを開かずに重なりを見ます。</p>
+        <div class="dash-span">
+          <div>
+            <div class="dash-span-name">サイト公開プロジェクト</div>
+            <div class="dash-span-track"><span class="dash-span-bar"></span><span class="dash-span-today"></span></div>
+          </div>
+          <div class="dash-span-axis"><span>8/3</span><span>今日 8/22</span><span>9/16</span></div>
+        </div>
+      </section>
+    </aside>
+    </div>
   </main>
 </body>
 </html>

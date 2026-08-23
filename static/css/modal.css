@@ -257,7 +257,9 @@ input {
 }
 
 #task-modal,
-#project-modal {
+#project-modal,
+#effort-assign-modal,
+#effort-unpin-modal {
   width: 100%;
   height: 100%;
   max-width: none;
@@ -269,7 +271,9 @@ input {
 }
 
 #task-modal[open],
-#project-modal[open] {
+#project-modal[open],
+#effort-assign-modal[open],
+#effort-unpin-modal[open] {
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -277,7 +281,9 @@ input {
 }
 
 #task-modal::backdrop,
-#project-modal::backdrop {
+#project-modal::backdrop,
+#effort-assign-modal::backdrop,
+#effort-unpin-modal::backdrop {
   background: rgba(0, 0, 0, 0.4);
 }
 
@@ -290,6 +296,10 @@ input {
   background: #fff;
   border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.task-modal-inner--wide {
+  max-width: 720px;
 }
 
 .task-modal-inner h2 {

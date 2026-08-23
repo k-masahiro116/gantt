@@ -1,14 +1,21 @@
 # 日程管理ガントチャート
 
-Python で動く日程管理 Web アプリです。タスクの開始日・終了日を [Frappe Gantt](https://github.com/frappe/gantt) のガントチャートで表示します。
+Python で動く日程管理 Web アプリです。構成は **ダッシュボード**、**プロジェクト管理**、**工数管理** の 3 つです。
 
-フロントの描画は [コピペ de UI のガントチャートサンプル](https://copipe-de-ui.net/examples/chart-gantt-1) をベースにします。サンプルは静的 JSON の表示デモなので、本アプリでは Python 側でデータを持ち、閲覧・追加・更新できるようにします。
+| 構成 | 役割 | 入口 |
+|---|---|---|
+| ダッシュボード | 複数案件を見て、今日どれを開くかを決める玄関 | `/` |
+| プロジェクト管理 | 1 件の案件を直す作業場。ガント / カレンダー / タスクと、右のタイムライン | `/project/<id>` |
+| 工数管理 | 案件をまたぎ、暦月で自分の時間を既存タスクに記録する | `/effort`（仕様は [docs/effort.md](docs/effort.md)） |
+
+プロジェクト管理のチャートは [Frappe Gantt](https://github.com/frappe/gantt) です。フロントの描画は [コピペ de UI のガントチャートサンプル](https://copipe-de-ui.net/examples/chart-gantt-1) をベースに、Python 側でデータを持ち、閲覧・追加・更新します。
 
 ## 参考実装
 
 - サンプル: https://copipe-de-ui.net/examples/chart-gantt-1
 - カレンダー: https://copipe-de-ui.net/examples/date-calendar-1
 - タイムライン: https://copipe-de-ui.net/examples/data-timeline-1
+- 開始日・終了日連動: https://copipe-de-ui.net/examples/form-datepicker-5（工数の割り当て・作るモード。Flatpickr 4.6.13）
 - ライブラリ: [Frappe Gantt v1.2.2](https://www.npmjs.com/package/frappe-gantt)
   - CSS: `https://cdn.jsdelivr.net/npm/frappe-gantt@1.2.2/dist/frappe-gantt.css`
   - JS: `https://cdn.jsdelivr.net/npm/frappe-gantt@1.2.2/dist/frappe-gantt.umd.js`
@@ -28,21 +35,22 @@ Python で動く日程管理 Web アプリです。タスクの開始日・終�
 
 ## ゴール
 
-ブラウザで工程表を開き、タスクの期間・進捗・依存関係を一覧できること。ドラッグで日付や進捗を動かしたらサーバーに保存し、再読み込みしても同じ状態が見えること。
+ダッシュボードで今日開く案件が分かり、プロジェクト管理で期間・進捗・依存を直せて、工数管理で今月どこに時間を使ったかが見えること。ドラッグや記録の結果はサーバーに保存し、再読み込みしても同じ状態であること。
 
 ## 想定構成
 
 ```
 ブラウザ
-  └── Frappe Gantt（表示・ドラッグ）
-        └── Python Web アプリ（タスクの CRUD・JSON API）
-              └── 保存先（まずは JSON ファイル。必要なら後から DB）
+  ├── ダッシュボード（玄関）
+  ├── プロジェクト管理（ガント / カレンダー / タスク + タイムライン）
+  └── 工数管理（月次の実績）
+        └── Flask（JSON API）
+              └── data/tasks.json
 ```
 
-- **フロント**: HTML / CSS / バニラ JavaScript + Frappe Gantt（CDN）
-- **バックエンド**: Python（Flask を想定。実装時に確定）
-- **データ**: プロジェクトごとに `id` / `name` / `start` / `end` / `progress` / `dependencies` を持つ JSON を API で返す
-- **Frappe 設定**: サンプルは `readonly_progress: true`。本アプリでは `false` にして進捗も編集する
+- **フロント**: HTML / CSS / バニラ JavaScript。プロジェクト管理のチャートだけ Frappe Gantt（CDN）
+- **バックエンド**: Python（Flask）
+- **データ**: プロジェクトとタスク、休暇・休日、工数の実績を 1 つの JSON で持つ
 
 `fetch` は `file://` では動かないため、Python の開発サーバー経由（`http://`）で開きます。
 
@@ -104,21 +112,47 @@ Python で動く日程管理 Web アプリです。タスクの開始日・終�
 | `start` | はい | 開始日 |
 | `end` | はい | 終了日 |
 
+工数の実績（`effort`。プロジェクトの外。案件横断のため）:
+
+| フィールド | 必須 | 説明 |
+|---|---|---|
+| `id` | はい | 一意な ID |
+| `date` | はい | `YYYY-MM-DD` |
+| `task_id` | はい | 既存の実タスク |
+| `planned` | いいえ | その日の計画時間。0.5 刻み |
+| `hours` | いいえ | その日の実績時間。0.5 刻み |
+| `note` | いいえ | 短いメモ |
+
+同じ日・同じタスクは 1 行です。形の詳細は [docs/effort.md](docs/effort.md) です。
+
 ## 画面
 
-1. **ダッシュボード**（`/`）: 今日の日付、遅延・今日の件数、今日やること、プロジェクトカード
-2. **ガント**（`/project/<id>`）: パンくず「日程管理 / 案件名」、チャート、日 / 週 / 月、「今日へ」、タスク追加
-3. **カレンダー**（`/project/<id>/calendar`）: 同じ案件画面の月カレンダー
-4. **タスク**（`/project/<id>/tasks`）: タスク一覧。編集・削除・上下の並び替え
-5. ツールバーの「ガント | カレンダー | タスク」で切り替える。3画面は同時に出さない
-6. 案件画面の右上「タイムライン」で、開始日順の時系列を右列に表示 / 非表示できる（担当者は出さない）
-7. プロジェクトの改名・削除は案件画面の「…」メニュー
-8. バーをクリックして詳細、詳細の Edit で編集。ドラッグで日程変更。カレンダーでは日付を押して予定を確認し、休暇・休日を追加できる。休暇・休日はタスクにせず、ガントでは土日と同じ縦の背景色で表示する。タスクを押すと詳細
+アプリは次の 3 つでできています。工数は案件の第 4 タブにはしません。
+
+### ダッシュボード（`/`）
+
+今日の日付、遅延・今日の件数、今日やること、プロジェクトカード。右列に工数計画（枠をクリックすると工数へ）と見通し。ヘッダーの「工数」でも同じ画面へ行けます。主ボタンは「プロジェクトを追加」。日程はここでは変えません。
+
+### プロジェクト管理（`/project/<id>`）
+
+1 件の案件を直す作業場です。パンくずは「日程管理 / 案件名」。
+
+1. **ガント**（`/project/<id>`）: チャート、日 / 週 / 月、「今日へ」、タスク追加
+2. **カレンダー**（`/project/<id>/calendar`）: 月カレンダー。日付から予定の確認、休暇・休日の追加
+3. **タスク**（`/project/<id>/tasks`）: 一覧。編集・削除・上下の並び替え
+4. ツールバーの「ガント | カレンダー | タスク」で切り替える。3 つは同時に出さない
+5. 右上「タイムライン」で開始日順の時系列を右列に表示 / 非表示（担当者は出さない）
+6. 改名・削除は「…」メニュー
+7. バーをクリックして詳細、詳細の Edit で編集。ドラッグで日程変更
+8. 休暇・休日はタスクにしない。ガントでは土日と同じ縦の背景色
 9. ガント左の **+** で空行を追加（空行クリックでタスク追加、× で削除）
 10. 削除後は「元に戻す」で取り消し可能
-11. 読み込み中・保存中・失敗時のステータス表示
 
-小画面ではガントを横スクロールできます。デスクトップでの利用を想定しています。
+### 工数管理（`/effort`）
+
+この PC の利用者が、暦月で計画と実績を記録します。入口はダッシュボードのヘッダー「工数」と右列の工数計画枠。日別はカレンダーと月次計画（縦=案件、横=日付）を切り替え、月次計画からタスクを割り当てられます。新しいタスクは割り当てモーダル内で作れます。出すもの・操作の正は [docs/effort.md](docs/effort.md)。見た目は [docs/effort-mock.html](docs/effort-mock.html)。
+
+読み込み中・保存中・失敗時はステータスを出します。小画面ではガントを横スクロールできます。デスクトップでの利用を想定しています。
 
 ## API
 
@@ -136,8 +170,14 @@ Python で動く日程管理 Web アプリです。タスクの開始日・終�
 | `POST` | `/api/days-off` | 休暇・休日の追加（`project_id`, `kind`, `name`, `start`, `end`） |
 | `PATCH` | `/api/days-off/<id>` | 休暇・休日の更新 |
 | `DELETE` | `/api/days-off/<id>` | 休暇・休日の削除 |
+| `GET` | `/api/effort` | 案件横断の工数。任意で `from` / `to`。`effort`、`effort_pins`、案件と実タスク、`days_off`、祝日 |
+| `POST` | `/api/effort` | 同じ日・同じタスクを upsert。`date` と `task_id`。任意で `planned` / `hours` / `note` |
+| `PATCH` | `/api/effort/<id>` | 行の更新。画面の削除は `hours` と `note` を空にする |
+| `DELETE` | `/api/effort/<id>` | 行ごと削除 |
+| `POST` | `/api/effort-pins` | その月の表にタスクを割り当て（`month`, `task_id`） |
+| `DELETE` | `/api/effort-pins` | その月のピンを外す（`month`, `task_id`） |
 
-画面は `GET /` がダッシュボード、`GET /project/<id>` がガント、`GET /project/<id>/calendar` がカレンダー、`GET /project/<id>/tasks` がタスク一覧です。いずれも同じ HTML を返します。
+画面は `GET /` がダッシュボード、`GET /effort` が工数、`GET /project/<id>` がプロジェクト管理（ガント）、`GET /project/<id>/calendar` がカレンダー、`GET /project/<id>/tasks` がタスク一覧です。いずれも同じ HTML を返します。工数の画面仕様は [docs/effort.md](docs/effort.md) です。
 
 ## 設計資料
 
@@ -147,9 +187,10 @@ Python で動く日程管理 Web アプリです。タスクの開始日・終�
 |---|---|---|
 | 課題 | [docs/improvements.md](docs/improvements.md) | 不足と引っかかりの棚卸し |
 | 規則 | [docs/ux-review.md](docs/ux-review.md) | クリック・色・ボタンでやってよいこと |
-| 方針 | [docs/strategy.md](docs/strategy.md) | Wave 0〜5 とやらないこと |
-| 画面設計 | [docs/dashboard.md](docs/dashboard.md) | `/` の玄関（今日どれを開くか） |
-| 画面設計 | [docs/timeline.md](docs/timeline.md) | 案件右の時系列ペイン |
+| 方針 | [docs/strategy.md](docs/strategy.md) | Wave 0〜6 とやらないこと |
+| 画面設計 | [docs/dashboard.md](docs/dashboard.md) | ダッシュボード（今日どれを開くか） |
+| 画面設計 | [docs/timeline.md](docs/timeline.md) | プロジェクト管理の右ペイン |
+| 画面設計 | [docs/effort.md](docs/effort.md) | 工数管理（暦月の実績） |
 | モック | `docs/*-mock.html` | 見た目確認。仕様の正は隣の `.md` |
 
 ## ディレクトリ
@@ -166,8 +207,10 @@ gantt/
 │   ├── strategy.md        # 改善の波
 │   ├── dashboard.md       # ダッシュボード画面設計
 │   ├── dashboard-mock.html
-│   ├── timeline.md        # サイドタイムライン設計
-│   └── timeline-mock.html
+│   ├── timeline.md        # プロジェクト管理の右ペイン
+│   ├── timeline-mock.html
+│   ├── effort.md          # 工数管理の画面設計
+│   └── effort-mock.html
 ├── data/
 │   ├── tasks.example.json # 初回用のサンプル
 │   ├── tasks.json         # 保存データ（Git 管理外。起動後に更新される）
@@ -176,12 +219,13 @@ gantt/
     ├── html/              # 画面・ダイアログ（Flask が index.html に組み合わせる）
     │   ├── index.html
     │   ├── dashboard.html
+    │   ├── effort.html
     │   ├── workspace.html
     │   ├── gantt.html
     │   ├── calendar.html
     │   ├── tasks.html
     │   └── timeline.html
-    ├── css/               # base / dashboard / gantt / calendar / tasks / timeline / modal
+    ├── css/               # base / dashboard / effort / gantt / calendar / tasks / timeline / modal
     └── js/                # 機能ごとのスクリプト。起動は app.js
 ```
 

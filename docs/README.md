@@ -25,15 +25,19 @@
 | [dashboard-mock.html](./dashboard-mock.html) | モック | ダッシュボードの配置・要約・カードを、サーバーなしでブラウザ確認する。仕様の正は `dashboard.md` |
 | [timeline.md](./timeline.md) | 画面設計 | 案件ワークスペース右の時系列ペイン。第 4 の排他画面にはしない、担当者は出さない、トグルで split する、という仕様 |
 | [timeline-mock.html](./timeline-mock.html) | モック | 右ペインの開閉と時系列の並びを、サーバーなしでブラウザ確認する。仕様の正は `timeline.md` |
+| [effort.md](./effort.md) | 画面設計 | 個人の工数。暦月で見るトップ画面。既存タスクへ時間を記録し、案件の第 4 タブにはしない |
+| [effort-assign.md](./effort-assign.md) | 機能設計 | 月次計画の割り当てダイアログ。見る／作るを同時に出さない。重ね置きは不採用 |
+| [effort-mock.html](./effort-mock.html) | モック | 月次の要約・タスク行と、案件カレンダーと同じ骨格の日別・月次計画を、サーバーなしでブラウザ確認する。仕様の正は `effort.md`。割り当ての正は `effort-assign.md` |
+| [spec-template.md](./spec-template.md) | 画面設計の型 | 新しい画面・ペイン・機能の設計書を足すときの骨組み。ダッシュボードとタイムラインから、出す／出さない・色・操作・受け入れ条件の節を抜き出したもの |
 
 ## 読む順
 
 1. **何が困っているか** → [improvements.md](./improvements.md)
 2. **その直し方で UI を壊さないか** → [ux-review.md](./ux-review.md)
 3. **いつ、どの範囲でやるか** → [strategy.md](./strategy.md)
-4. **特定の画面を足す／直すとき** → その画面の設計（`dashboard.md` または `timeline.md`）と、隣のモック
+4. **特定の画面を足す／直すとき** → その画面の設計（`dashboard.md` / `timeline.md` / `effort.md`。割り当ての中身は `effort-assign.md`）と、隣のモック
 
-新しい画面やペインを足すときは、作戦の波に載せたうえで、`dashboard.md` / `timeline.md` と同じ型（出すもの・出さないもの・操作・色）で設計書を 1 本足してください。モック HTML は見た目の確認用で、仕様の正にはしません。
+新しい画面やペインを足すときは、作戦の波に載せたうえで [spec-template.md](./spec-template.md) をコピーし、`dashboard.md` / `timeline.md` と同じ型（出すもの・出さないもの・操作・色・受け入れ条件）で設計書を 1 本足してください。モック HTML は見た目の確認用で、仕様の正にはしません。埋まるまで実装に入りません。
 
 ## このフォルダにまだ無いもの
 

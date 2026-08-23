@@ -195,9 +195,38 @@ function closeTaskModal() {
   }
 }
 
+function hideTaskEffortSummary() {
+  var line = document.getElementById("task-effort-line");
+  if (line) {
+    line.hidden = true;
+  }
+}
+
+function showTaskEffortSummary(taskId) {
+  var line = document.getElementById("task-effort-line");
+  var hoursEl = document.getElementById("task-effort-hours");
+  if (!line || !hoursEl) {
+    return;
+  }
+  hoursEl.textContent = "0";
+  line.hidden = false;
+  api("/api/effort").then(function (data) {
+    var total = 0;
+    (data.effort || []).forEach(function (row) {
+      if (row.task_id === taskId && row.hours) {
+        total += row.hours;
+      }
+    });
+    hoursEl.textContent = String(Number(total));
+  }).catch(function () {
+    hoursEl.textContent = "—";
+  });
+}
+
 function resetForm() {
   selectedId = null;
   editingOffId = null;
+  hideTaskEffortSummary();
   form.reset();
   document.getElementById("task-id").value = "";
   setFormMode("task");
@@ -217,6 +246,7 @@ function resetForm() {
 
 function startAddFromSpacer(task) {
   hideTaskPopup();
+  hideTaskEffortSummary();
   selectedId = task.id;
   editingOffId = null;
   form.reset();
@@ -252,6 +282,7 @@ function startEdit(task) {
   setDependencySelection(task.dependencies);
   formHeading.textContent = "タスクを編集";
   saveButton.textContent = "更新";
+  showTaskEffortSummary(task.id);
   renderTable();
   openTaskModal();
 }

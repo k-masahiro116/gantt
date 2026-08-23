@@ -59,7 +59,37 @@
           "row_type": "task"
         }
       ],
-      "days_off": []
+      "days_off": [
+        {
+          "id": "leave-1",
+          "kind": "leave",
+          "name": "夏季休暇",
+          "start": "2026-08-14",
+          "end": "2026-08-14"
+        }
+      ]
     }
+  ],
+  "effort": [
+    { "id": "e1", "date": "2026-08-03", "task_id": "requirements", "planned": 4, "hours": 4, "note": "" },
+    { "id": "e2", "date": "2026-08-04", "task_id": "requirements", "planned": 4, "hours": 4, "note": "" },
+    { "id": "e3", "date": "2026-08-05", "task_id": "requirements", "planned": 4, "hours": 4, "note": "" },
+    { "id": "e4", "date": "2026-08-06", "task_id": "requirements", "planned": 4, "hours": 3, "note": "" },
+    { "id": "e5", "date": "2026-08-07", "task_id": "requirements", "planned": 4, "hours": 1, "note": "" },
+    { "id": "e6", "date": "2026-08-10", "task_id": "design", "planned": 3, "hours": 3, "note": "" },
+    { "id": "e8", "date": "2026-08-12", "task_id": "design", "planned": 3, "hours": 2, "note": "" },
+    { "id": "e9", "date": "2026-08-13", "task_id": "design", "planned": 3, "hours": 3, "note": "" },
+    { "id": "e10", "date": "2026-08-18", "task_id": "design", "planned": 4, "hours": 3.5, "note": "" },
+    { "id": "e11", "date": "2026-08-18", "task_id": "content", "planned": 2, "hours": 2, "note": "" },
+    { "id": "e12", "date": "2026-08-19", "task_id": "content", "planned": 4, "hours": 3, "note": "" },
+    { "id": "e13", "date": "2026-08-20", "task_id": "development", "planned": 4, "hours": 4, "note": "" },
+    { "id": "e14", "date": "2026-08-21", "task_id": "content", "planned": 4, "hours": 3, "note": "" },
+    { "id": "e15", "date": "2026-08-21", "task_id": "development", "planned": 4, "hours": 3.5, "note": "" }
+  ],
+  "effort_pins": [
+    { "month": "2026-08", "task_id": "requirements" },
+    { "month": "2026-08", "task_id": "design" },
+    { "month": "2026-08", "task_id": "content" },
+    { "month": "2026-08", "task_id": "development" }
   ]
 }

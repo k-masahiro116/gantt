@@ -43,6 +43,7 @@ var projectSelect = document.getElementById("project-select");
 var addProjectBtn = document.getElementById("add-project-btn");
 var dashAddProjectBtn = document.getElementById("dash-add-project-btn");
 var pageDashboard = document.getElementById("page-dashboard");
+var pageEffort = document.getElementById("page-effort");
 var pageGantt = document.getElementById("page-gantt");
 var timelineToggle = document.getElementById("timeline-toggle");
 var timelineStream = document.getElementById("timeline-stream");
