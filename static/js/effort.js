@@ -270,7 +270,7 @@ function parseEffortHours(value) {
     return null;
   }
   var hours = Number(value);
-  if (!(hours >= 0.5 && hours <= 24) || hours * 2 !== Math.round(hours * 2)) {
+  if (!(hours >= 0 && hours <= 24) || hours * 2 !== Math.round(hours * 2)) {
     return false;
   }
   return hours;
@@ -954,7 +954,7 @@ function renderEffortPlanTable(year, month, visible, range) {
           dayPlan[dayNum - 1] += entry.planned;
           allPlan += entry.planned;
         }
-        if (entry && entry.hours) {
+        if (entry && entry.hours != null) {
           hourTotal += entry.hours;
           dayHour[dayNum - 1] += entry.hours;
           allHour += entry.hours;
@@ -1034,7 +1034,7 @@ function effortPlanInputCell(dateStr, taskId, field, value) {
   }
   var input = document.createElement("input");
   input.type = "number";
-  input.min = "0.5";
+  input.min = "0";
   input.max = "24";
   input.step = "0.5";
   input.setAttribute("aria-label", (field === "planned" ? "計画 " : "実績 ") + dateStr);
@@ -1044,7 +1044,7 @@ function effortPlanInputCell(dateStr, taskId, field, value) {
   input.addEventListener("change", function () {
     var parsed = parseEffortHours(input.value);
     if (parsed === false) {
-      setEffortStatus("時間は 0.5 から 24 の 0.5 刻みで入力してください。", "error");
+      setEffortStatus("時間は 0 から 24 の 0.5 刻みで入力してください。", "error");
       var entry = findEffortEntry(dateStr, taskId);
       input.value = entry && entry[field] != null ? String(entry[field]) : "";
       return;

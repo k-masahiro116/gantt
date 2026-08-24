@@ -171,9 +171,9 @@ def parse_effort_hours(value: object, field: str) -> float | None:
     try:
         hours = float(value)
     except (TypeError, ValueError) as exc:
-        raise ApiError(f"{field} は 0.5 から 24 の 0.5 刻みで指定してください") from exc
-    if hours < 0.5 or hours > 24 or abs(hours * 2 - round(hours * 2)) > 1e-9:
-        raise ApiError(f"{field} は 0.5 から 24 の 0.5 刻みで指定してください")
+        raise ApiError(f"{field} は 0 から 24 の 0.5 刻みで指定してください") from exc
+    if hours < 0 or hours > 24 or abs(hours * 2 - round(hours * 2)) > 1e-9:
+        raise ApiError(f"{field} は 0 から 24 の 0.5 刻みで指定してください")
     return round(hours * 2) / 2
 
 

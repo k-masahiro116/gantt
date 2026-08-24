@@ -1617,7 +1617,7 @@
         return null;
       }
       var hours = Number(value);
-      if (!(hours >= 0.5 && hours <= 24) || hours * 2 !== Math.round(hours * 2)) {
+      if (!(hours >= 0 && hours <= 24) || hours * 2 !== Math.round(hours * 2)) {
         return false;
       }
       return hours;
@@ -2318,7 +2318,7 @@
               dayPlan[dayNum - 1] += entry.planned;
               allPlan += entry.planned;
             }
-            if (entry && entry.hours) {
+            if (entry && entry.hours != null) {
               hourTotal += entry.hours;
               dayHour[dayNum - 1] += entry.hours;
               allHour += entry.hours;
@@ -2401,7 +2401,7 @@
       }
       var input = document.createElement("input");
       input.type = "number";
-      input.min = "0.5";
+      input.min = "0";
       input.max = "24";
       input.step = "0.5";
       input.setAttribute("aria-label", (field === "planned" ? "計画 " : "実績 ") + dateStr);
@@ -2411,7 +2411,7 @@
       input.addEventListener("change", function () {
         var parsed = parseHours(input.value);
         if (parsed === false) {
-          setStatus("時間は 0.5 から 24 の 0.5 刻みで入力してください。", true);
+          setStatus("時間は 0 から 24 の 0.5 刻みで入力してください。", true);
           var entry = findEntry(dateStr, taskId);
           input.value = entry && entry[field] != null ? String(entry[field]) : "";
           return;

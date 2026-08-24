@@ -95,6 +95,22 @@ class EffortApiTest(unittest.TestCase):
         self.assertEqual(body["hours"], 2)
         self.assertEqual(body["planned"], None)
 
+    def test_post_zero_hours(self):
+        response = self.client.post(
+            "/api/effort",
+            json={"date": "2026-08-04", "task_id": "t1", "hours": 0},
+        )
+        self.assertEqual(response.status_code, 201)
+        body = response.get_json()
+        self.assertEqual(body["hours"], 0)
+
+    def test_reject_negative_hours(self):
+        response = self.client.post(
+            "/api/effort",
+            json={"date": "2026-08-04", "task_id": "t1", "hours": -0.5},
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_reject_weekend_holiday_and_leave(self):
         saturday = self.client.post(
             "/api/effort",
