@@ -1,13 +1,17 @@
-<main id="page-dashboard" class="dash-page" hidden>
+<main id="page-dashboard" class="page-shell dash-page" hidden>
   <header class="app-bar">
-    <h1>日程管理</h1>
-    <div class="dash-actions">
-      <a href="/effort" data-nav class="dash-sub-link">工数</a>
-      <button type="button" class="add-task-btn" id="dash-add-project-btn">プロジェクトを追加</button>
-    </div>
+    <nav class="breadcrumb" aria-label="パンくず">
+      <div class="breadcrumb-path">
+        <span>ダッシュボード</span>
+      </div>
+      <div class="app-bar-actions">
+        <a href="/effort" data-nav>工数管理</a>
+        <button type="button" class="add-task-btn" id="dash-add-project-btn">プロジェクトを追加</button>
+      </div>
+    </nav>
   </header>
+  <p id="dash-status" class="page-status" role="status" aria-live="polite"></p>
   <p class="today-label" id="dash-today-label"></p>
-  <p id="dash-status" role="status" aria-live="polite"></p>
 
   <div id="dash-empty" hidden>
     <p class="dash-empty-copy">プロジェクトを追加すると、工程が見えるようになります。</p>

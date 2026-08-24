@@ -1,42 +1,54 @@
-<main id="page-effort" class="effort-page" hidden data-effort-panel="days" data-effort-empty="true">
+<main id="page-effort" class="page-shell effort-page" hidden data-effort-panel="days" data-effort-view="actual" data-effort-empty="true">
   <header class="app-bar">
     <nav class="breadcrumb" aria-label="パンくず">
       <div class="breadcrumb-path">
-        <a href="/" data-nav>日程管理</a>
+        <a href="/" data-nav>ダッシュボード</a>
         <span class="breadcrumb-sep" aria-hidden="true">/</span>
-        <span>工数</span>
+        <span>工数管理</span>
       </div>
+      <div class="app-bar-actions"></div>
     </nav>
   </header>
-  <p id="effort-status" role="status" aria-live="polite"></p>
+  <p id="effort-status" class="page-status" role="status" aria-live="polite"></p>
 
-  <p class="empty-note effort-empty">工数は、既存のタスクに時間を記録します。先にプロジェクトとタスクを追加してください。<a href="/" data-nav>日程管理</a></p>
+  <p class="empty-note effort-empty">工数は、既存のタスクに時間を記録します。先にプロジェクトとタスクを追加してください。<a href="/" data-nav>ダッシュボード</a></p>
 
   <div class="effort-populated">
-    <section class="effort-summary" aria-label="今月の状況">
-      <button type="button" class="effort-summary-item" data-panel="days" data-days-view="actual" aria-pressed="true">
-        <span class="effort-summary-label">今月の実績</span>
-        <span class="effort-summary-value" id="effort-sum-hours">0 H</span>
+    <section class="summary" aria-label="今月の状況">
+      <button type="button" class="summary-item" data-panel="days" data-days-view="actual" aria-pressed="true">
+        <span class="summary-label">今月の実績</span>
+        <span class="summary-value" id="effort-sum-hours">0 H</span>
       </button>
-      <button type="button" class="effort-summary-item" data-panel="assigned" aria-pressed="false">
-        <span class="effort-summary-label">割り当て案件数</span>
-        <span class="effort-summary-value" id="effort-sum-assigned">0 件</span>
+      <button type="button" class="summary-item" data-panel="assigned" aria-pressed="false">
+        <span class="summary-label">割り当て案件数</span>
+        <span class="summary-value" id="effort-sum-assigned">0 件</span>
       </button>
-      <button type="button" class="effort-summary-item" data-panel="tasks" aria-pressed="false">
-        <span class="effort-summary-label">月の目安</span>
-        <span class="effort-summary-value" id="effort-sum-capacity">0 H</span>
+      <button type="button" class="summary-item" data-panel="tasks" aria-pressed="false">
+        <span class="summary-label">月の目安</span>
+        <span class="summary-value" id="effort-sum-capacity">0 H</span>
       </button>
     </section>
-    <div class="effort-month-bar">
-      <div class="cal-nav">
-        <button type="button" class="cal-nav-btn" id="effort-prev" aria-label="前月">‹</button>
-        <div class="cal-title">
-          <span id="effort-year"></span>年
-          <span id="effort-month"></span>月
+    <div class="toolbar">
+      <div class="toolbar-view">
+        <div class="view-controls effort-days-controls" role="tablist" aria-label="日別の表示">
+          <button type="button" id="effort-view-planned" aria-pressed="false">計画</button>
+          <button type="button" id="effort-view-actual" aria-pressed="true">実績</button>
+          <button type="button" id="effort-view-plan" aria-pressed="false">月次計画</button>
         </div>
-        <button type="button" class="cal-nav-btn" id="effort-next" aria-label="次月">›</button>
+        <div class="cal-nav">
+          <button type="button" class="cal-nav-btn" id="effort-prev" aria-label="前月">‹</button>
+          <div class="cal-title">
+            <span id="effort-year"></span>年
+            <span id="effort-month"></span>月
+          </div>
+          <button type="button" class="cal-nav-btn" id="effort-next" aria-label="次月">›</button>
+        </div>
+        <button type="button" class="today-btn" id="effort-this-month">今月</button>
       </div>
-      <button type="button" class="cal-today-btn" id="effort-this-month">今月</button>
+      <div class="effort-plan-actions">
+        <button type="button" class="outline-btn" id="effort-assign-btn">タスクを割り当て</button>
+        <button type="button" class="outline-btn" id="effort-unpin-btn">外す</button>
+      </div>
     </div>
     <p class="effort-capacity-note" id="effort-capacity-note"></p>
 
@@ -51,15 +63,9 @@
       <div id="effort-task-groups"></div>
     </section>
 
-    <section class="section effort-panel effort-panel--days" aria-labelledby="effort-days-heading">
-      <h2 id="effort-days-heading">日別</h2>
+    <section class="section effort-panel effort-panel--days" aria-label="日別">
       <div class="calendar-board" id="effort-board" data-effort-view="actual">
         <div class="cal-wrapper">
-          <div class="view-controls" role="tablist" aria-label="日別の表示">
-            <button type="button" id="effort-view-planned" aria-pressed="false">計画</button>
-            <button type="button" id="effort-view-actual" aria-pressed="true">実績</button>
-            <button type="button" id="effort-view-plan" aria-pressed="false">月次計画</button>
-          </div>
           <div class="cal-grid-view" id="effort-grid-view">
             <div class="cal-weekdays">
               <div class="cal-weekday cal-weekday--sun">日</div>
@@ -77,10 +83,6 @@
           </div>
           <div class="effort-plan-board" id="effort-plan-board">
             <div class="effort-plan-scroll" id="effort-plan-scroll"></div>
-            <div class="effort-plan-actions">
-              <button type="button" class="outline-btn" id="effort-assign-btn">タスクを割り当て</button>
-              <button type="button" class="outline-btn" id="effort-unpin-btn">外す</button>
-            </div>
           </div>
         </div>
       </div>

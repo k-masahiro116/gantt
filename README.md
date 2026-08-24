@@ -127,15 +127,15 @@ Python で動く日程管理 Web アプリです。構成は **ダッシュボ�
 
 ## 画面
 
-アプリは次の 3 つでできています。工数は案件の第 4 タブにはしません。
+アプリは次の 3 つでできています。工数管理はプロジェクト管理の第 4 タブにはしません。
 
 ### ダッシュボード（`/`）
 
-今日の日付、遅延・今日の件数、今日やること、プロジェクトカード。右列に工数計画（枠をクリックすると工数へ）と見通し。ヘッダーの「工数」でも同じ画面へ行けます。主ボタンは「プロジェクトを追加」。日程はここでは変えません。
+今日の日付、遅延・今日の件数、今日やること、プロジェクトカード。右列に工数計画（枠をクリックすると工数管理へ）と見通し。ヘッダーの「工数管理」でも同じ画面へ行けます。主ボタンは「プロジェクトを追加」。日程はここでは変えません。
 
 ### プロジェクト管理（`/project/<id>`）
 
-1 件の案件を直す作業場です。パンくずは「日程管理 / 案件名」。
+1 件の案件を直す作業場です。パンくずは「ダッシュボード / プロジェクト管理」。案件名はセレクト。
 
 1. **ガント**（`/project/<id>`）: チャート、日 / 週 / 月、「今日へ」、タスク追加
 2. **カレンダー**（`/project/<id>/calendar`）: 月カレンダー。日付から予定の確認、休暇・休日の追加
@@ -150,7 +150,7 @@ Python で動く日程管理 Web アプリです。構成は **ダッシュボ�
 
 ### 工数管理（`/effort`）
 
-この PC の利用者が、暦月で計画と実績を記録します。入口はダッシュボードのヘッダー「工数」と右列の工数計画枠。日別はカレンダーと月次計画（縦=案件、横=日付）を切り替え、月次計画からタスクを割り当てられます。新しいタスクは割り当てモーダル内で作れます。出すもの・操作の正は [docs/effort.md](docs/effort.md)。見た目は [docs/effort-mock.html](docs/effort-mock.html)。
+この PC の利用者が、暦月で計画と実績を記録します。入口はダッシュボードのヘッダー「工数管理」と右列の工数計画枠。日別はカレンダーと月次計画（縦=案件、横=日付）を切り替え、月次計画からタスクを割り当てられます。新しいタスクは割り当てモーダル内で作れます。出すもの・操作の正は [docs/effort.md](docs/effort.md)。見た目は [docs/effort-mock.html](docs/effort-mock.html)。
 
 読み込み中・保存中・失敗時はステータスを出します。小画面ではガントを横スクロールできます。デスクトップでの利用を想定しています。
 
@@ -177,7 +177,7 @@ Python で動く日程管理 Web アプリです。構成は **ダッシュボ�
 | `POST` | `/api/effort-pins` | その月の表にタスクを割り当て（`month`, `task_id`） |
 | `DELETE` | `/api/effort-pins` | その月のピンを外す（`month`, `task_id`） |
 
-画面は `GET /` がダッシュボード、`GET /effort` が工数、`GET /project/<id>` がプロジェクト管理（ガント）、`GET /project/<id>/calendar` がカレンダー、`GET /project/<id>/tasks` がタスク一覧です。いずれも同じ HTML を返します。工数の画面仕様は [docs/effort.md](docs/effort.md) です。
+画面は `GET /` がダッシュボード、`GET /effort` が工数管理、`GET /project/<id>` がプロジェクト管理（ガント）、`GET /project/<id>/calendar` がカレンダー、`GET /project/<id>/tasks` がタスク一覧です。いずれも同じ HTML を返します。3 画面の枠は [docs/chrome.md](docs/chrome.md)、工数管理の本体は [docs/effort.md](docs/effort.md) です。
 
 ## 設計資料
 
@@ -188,9 +188,10 @@ Python で動く日程管理 Web アプリです。構成は **ダッシュボ�
 | 課題 | [docs/improvements.md](docs/improvements.md) | 不足と引っかかりの棚卸し |
 | 規則 | [docs/ux-review.md](docs/ux-review.md) | クリック・色・ボタンでやってよいこと |
 | 方針 | [docs/strategy.md](docs/strategy.md) | Wave 0〜6 とやらないこと |
-| 画面設計 | [docs/dashboard.md](docs/dashboard.md) | ダッシュボード（今日どれを開くか） |
+| 画面設計 | [docs/chrome.md](docs/chrome.md) | 3 トップ（ダッシュボード・プロジェクト管理・工数管理）の共通枠 |
+| 画面設計 | [docs/dashboard.md](docs/dashboard.md) | ダッシュボード（今日どれを開くか）。枠は chrome.md |
 | 画面設計 | [docs/timeline.md](docs/timeline.md) | プロジェクト管理の右ペイン |
-| 画面設計 | [docs/effort.md](docs/effort.md) | 工数管理（暦月の実績） |
+| 画面設計 | [docs/effort.md](docs/effort.md) | 工数管理（暦月の実績）。枠は chrome.md |
 | モック | `docs/*-mock.html` | 見た目確認。仕様の正は隣の `.md` |
 
 ## ディレクトリ
@@ -205,6 +206,7 @@ gantt/
 │   ├── improvements.md    # 改善点の棚卸し
 │   ├── ux-review.md       # UI 規則（採用 / 捨てる）
 │   ├── strategy.md        # 改善の波
+│   ├── chrome.md          # 3 トップの共通枠
 │   ├── dashboard.md       # ダッシュボード画面設計
 │   ├── dashboard-mock.html
 │   ├── timeline.md        # プロジェクト管理の右ペイン

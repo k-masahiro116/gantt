@@ -1,4 +1,4 @@
-/* 個人の工数画面 */
+/* 工数管理画面 */
 
 var effortProjects = [];
 var effortTasks = [];
@@ -675,7 +675,7 @@ function appendEffortEvents(parent, dayEvents, className, moreClassName) {
 
 function setEffortPanel(panel, daysView, selectedBtn) {
   document.getElementById("page-effort").setAttribute("data-effort-panel", panel);
-  document.querySelectorAll("#page-effort button.effort-summary-item").forEach(function (btn) {
+  document.querySelectorAll("#page-effort button.summary-item").forEach(function (btn) {
     btn.setAttribute("aria-pressed", btn === selectedBtn ? "true" : "false");
   });
   if (panel === "days" && daysView) {
@@ -684,6 +684,7 @@ function setEffortPanel(panel, daysView, selectedBtn) {
 }
 
 function setEffortView(view) {
+  document.getElementById("page-effort").setAttribute("data-effort-view", view);
   document.getElementById("effort-board").setAttribute("data-effort-view", view);
   document.getElementById("effort-view-planned").setAttribute("aria-pressed", view === "planned" ? "true" : "false");
   document.getElementById("effort-view-actual").setAttribute("aria-pressed", view === "actual" ? "true" : "false");
@@ -1234,7 +1235,7 @@ function bindEffortUi() {
     renderEffort();
   });
 
-  document.querySelectorAll("#page-effort button.effort-summary-item").forEach(function (btn) {
+  document.querySelectorAll("#page-effort button.summary-item").forEach(function (btn) {
     btn.addEventListener("click", function () {
       setEffortPanel(btn.getAttribute("data-panel"), btn.getAttribute("data-days-view"), btn);
     });

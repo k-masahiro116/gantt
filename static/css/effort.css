@@ -1,37 +1,4 @@
-/* 工数トップ画面 */
-
-.effort-page {
-  max-width: none;
-  margin: 0;
-  padding: 24px var(--page-gutter) 48px;
-}
-
-.effort-page .app-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.effort-page .breadcrumb {
-  margin: 0;
-}
-
-#effort-status {
-  min-height: 1.5em;
-  margin: 0 0 16px;
-  color: #24486f;
-}
-
-#effort-status.is-busy {
-  color: #5a6a7a;
-}
-
-#effort-status.is-error {
-  color: #9b1c1c;
-}
+/* 工数管理 */
 
 .effort-page[data-effort-panel="days"] .effort-panel:not(.effort-panel--days),
 .effort-page[data-effort-panel="tasks"] .effort-panel:not(.effort-panel--tasks),
@@ -47,53 +14,23 @@
   display: none;
 }
 
-.effort-summary {
-  display: grid;
+.effort-page .summary {
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin: 0 0 12px;
 }
 
-.effort-summary-item {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
-  min-width: 0;
+.effort-page .toolbar {
+  margin-top: 0;
+}
+
+.effort-page[data-effort-panel="assigned"] .effort-days-controls,
+.effort-page[data-effort-panel="tasks"] .effort-days-controls,
+.effort-page .effort-plan-actions {
+  display: none;
+}
+
+.effort-page[data-effort-panel="days"][data-effort-view="plan"] .effort-plan-actions {
+  display: flex;
   margin: 0;
-  padding: 16px 18px;
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-button.effort-summary-item:hover {
-  border-color: var(--color-accent);
-}
-
-button.effort-summary-item[aria-pressed="true"] {
-  border-color: #1554a0;
-  background: var(--color-accent-bg);
-  box-shadow: inset 0 -3px 0 var(--color-accent);
-}
-
-.effort-summary-label {
-  display: block;
-  margin: 0 0 6px;
-  color: #5a6a7a;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.effort-summary-value {
-  display: block;
-  margin: 0;
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.1;
 }
 
 .effort-assigned-list {
@@ -141,27 +78,11 @@ button.effort-summary-item[aria-pressed="true"] {
   font-size: 13px;
 }
 
-.effort-month-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 0 0 16px;
-}
-
 .effort-capacity-note {
   min-height: 1.4em;
-  margin: 0 0 32px;
+  margin: 0 0 16px;
   color: #5a6a7a;
   font-size: 13px;
-}
-
-.effort-page .section {
-  margin-bottom: 32px;
-}
-
-.effort-page .section h2 {
-  margin: 0 0 12px;
-  font-size: 16px;
 }
 
 .effort-task-table-wrap {
@@ -259,11 +180,6 @@ button.effort-summary-item[aria-pressed="true"] {
 
 #effort-board[data-effort-view="planned"] .effort-plan-board,
 #effort-board[data-effort-view="actual"] .effort-plan-board {
-  display: none;
-}
-
-#effort-board[data-effort-view="planned"] .effort-plan-actions,
-#effort-board[data-effort-view="actual"] .effort-plan-actions {
   display: none;
 }
 
@@ -455,7 +371,6 @@ button.effort-summary-item[aria-pressed="true"] {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 16px;
 }
 
 .outline-btn {
@@ -716,24 +631,6 @@ form.effort-form--create .form-actions {
   text-decoration: underline;
 }
 
-.dash-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-}
-
-.dash-sub-link {
-  color: var(--color-accent);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.dash-sub-link:hover,
-.dash-sub-link:focus-visible {
-  text-decoration: underline;
-}
-
 .cal-event--planned,
 .cal-list-event--planned {
   background: #e8f1fd;
@@ -775,7 +672,7 @@ form.effort-form--create .form-actions {
 }
 
 @media (max-width: 640px) {
-  .effort-summary {
+  .effort-page .summary {
     grid-template-columns: 1fr;
   }
 

@@ -9,13 +9,13 @@ function boot() {
   closeCalendarDialog();
   closeEffortDialogs();
   if (route.page === "dashboard") {
-    document.title = "日程管理";
+    document.title = "ダッシュボード";
     closeTaskModal();
     hideTaskPopup();
     return loadDashboard();
   }
   if (route.page === "effort") {
-    document.title = "工数 — 日程管理";
+    document.title = "工数管理";
     closeTaskModal();
     hideTaskPopup();
     return loadEffort();

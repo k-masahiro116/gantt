@@ -1,12 +1,17 @@
-<main id="page-gantt" class="gantt-demo" data-workspace-view="gantt" data-timeline="closed" hidden>
-  <nav class="breadcrumb" aria-label="パンくず">
-    <div class="breadcrumb-path">
-      <a href="/" data-nav>日程管理</a>
-      <span class="breadcrumb-sep" aria-hidden="true">/</span>
-      <span id="gantt-project-name"></span>
-    </div>
-    <button type="button" class="timeline-toggle" id="timeline-toggle" aria-pressed="false" aria-expanded="false" aria-controls="timeline-pane">タイムライン</button>
-  </nav>
+<main id="page-gantt" class="page-shell gantt-demo" data-workspace-view="gantt" data-timeline="closed" hidden>
+  <header class="app-bar">
+    <nav class="breadcrumb" aria-label="パンくず">
+      <div class="breadcrumb-path">
+        <a href="/" data-nav>ダッシュボード</a>
+        <span class="breadcrumb-sep" aria-hidden="true">/</span>
+        <span id="gantt-project-name">プロジェクト管理</span>
+      </div>
+      <div class="app-bar-actions">
+        <button type="button" class="timeline-toggle" id="timeline-toggle" aria-pressed="false" aria-expanded="false" aria-controls="timeline-pane">タイムライン</button>
+      </div>
+    </nav>
+  </header>
+  <p id="status" class="page-status" role="status" aria-live="polite"></p>
 
   <div class="project-bar">
     <label class="project-select-label" for="project-select">プロジェクト</label>
@@ -47,7 +52,6 @@
     {% include "timeline.html" %}
   </div>
   <div class="status-row">
-    <p id="status" role="status" aria-live="polite"></p>
     <button type="button" id="undo-btn" hidden>元に戻す</button>
   </div>
 </main>

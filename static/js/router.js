@@ -65,6 +65,8 @@ function navigate(path) {
 
 function updateGanttHeading() {
   var project = currentProject();
-  ganttProjectName.textContent = project ? project.name : "";
-  document.title = project ? project.name + " — 日程管理" : "日程管理";
+  if (ganttProjectName) {
+    ganttProjectName.textContent = "プロジェクト管理";
+  }
+  document.title = project ? project.name + " — プロジェクト管理" : "プロジェクト管理";
 }
