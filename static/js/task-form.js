@@ -123,11 +123,18 @@ function setDependencySelection(value) {
 }
 
 function openTaskModal() {
-  if (!taskModal.open) {
-    taskModal.showModal();
-  }
+  suppressTaskModalBackdrop = true;
   window.setTimeout(function () {
-    document.getElementById("task-name").focus();
+    if (!taskModal.open) {
+      taskModal.showModal();
+    }
+    var nameInput = document.getElementById("task-name");
+    if (nameInput) {
+      nameInput.focus();
+    }
+    window.setTimeout(function () {
+      suppressTaskModalBackdrop = false;
+    }, 200);
   }, 0);
 }
 

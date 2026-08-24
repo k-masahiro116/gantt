@@ -116,6 +116,7 @@ var ganttPointerDownAt = 0;
 var ganttPointerX = 0;
 var ganttPointerY = 0;
 var ganttPointerMoved = false;
+var suppressTaskModalBackdrop = false;
 var undoTimer = null;
 var undoRestore = null;
 var patchTimers = {};

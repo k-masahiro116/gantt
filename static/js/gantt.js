@@ -358,7 +358,11 @@ function renderGantt(options) {
       ctx.set_title(html.title);
       ctx.set_subtitle(html.subtitle);
       ctx.set_details(html.details);
-      ctx.add_action("Edit", function () {
+      ctx.add_action("Edit", function (task, chart, event) {
+        if (event) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
         hideGanttPopup();
         startEdit(found);
       });

@@ -393,9 +393,10 @@ cancelButton.addEventListener("click", function () {
 });
 
 taskModal.addEventListener("click", function (event) {
-  if (event.target === taskModal) {
-    closeTaskModal();
+  if (event.target !== taskModal || suppressTaskModalBackdrop) {
+    return;
   }
+  closeTaskModal();
 });
 
 taskModal.addEventListener("close", function () {
