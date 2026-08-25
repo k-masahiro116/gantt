@@ -84,12 +84,17 @@
     { "id": "e12", "date": "2026-08-19", "task_id": "content", "planned": 4, "hours": 3, "note": "" },
     { "id": "e13", "date": "2026-08-20", "task_id": "development", "planned": 4, "hours": 4, "note": "" },
     { "id": "e14", "date": "2026-08-21", "task_id": "content", "planned": 4, "hours": 3, "note": "" },
-    { "id": "e15", "date": "2026-08-21", "task_id": "development", "planned": 4, "hours": 3.5, "note": "" }
+    { "id": "e15", "date": "2026-08-21", "task_id": "development", "planned": 4, "hours": 3.5, "note": "" },
+    { "id": "e16", "date": "2026-08-04", "task_id": "standup", "planned": 1, "hours": 1, "note": "" }
+  ],
+  "effort_routines": [
+    { "id": "standup", "name": "定例" }
   ],
   "effort_pins": [
     { "month": "2026-08", "task_id": "requirements" },
     { "month": "2026-08", "task_id": "design" },
     { "month": "2026-08", "task_id": "content" },
-    { "month": "2026-08", "task_id": "development" }
+    { "month": "2026-08", "task_id": "development" },
+    { "month": "2026-08", "task_id": "standup" }
   ]
 }

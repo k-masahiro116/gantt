@@ -1,10 +1,22 @@
 /* タスク／プロジェクトのモーダル・詳細バブル・依存先 */
 
-form {
+#task-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 12px 16px;
   align-items: start;
+}
+
+#project-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+#project-form label,
+#project-form input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 #task-work-fields {
@@ -62,6 +74,7 @@ label {
 }
 
 input {
+  box-sizing: border-box;
   min-height: 40px;
   padding: 8px 10px;
   border: 1px solid #afc1d6;

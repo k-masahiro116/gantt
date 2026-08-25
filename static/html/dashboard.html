@@ -6,7 +6,6 @@
       </div>
       <div class="app-bar-actions">
         <a href="/effort" data-nav>工数管理</a>
-        <button type="button" class="add-task-btn" id="dash-add-project-btn">プロジェクトを追加</button>
       </div>
     </nav>
   </header>
@@ -15,6 +14,12 @@
 
   <div id="dash-empty" hidden>
     <p class="dash-empty-copy">プロジェクトを追加すると、工程が見えるようになります。</p>
+    <button type="button" class="dash-add-project">
+      <svg class="dash-add-project-mark" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+      </svg>
+      プロジェクトを追加
+    </button>
   </div>
 
   <div id="dash-content" hidden>
@@ -48,6 +53,12 @@
         <section class="section" aria-labelledby="projects-heading">
           <h2 id="projects-heading">プロジェクト</h2>
           <ul class="project-list" id="dash-project-list"></ul>
+          <button type="button" class="dash-add-project">
+            <svg class="dash-add-project-mark" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+            </svg>
+            プロジェクトを追加
+          </button>
         </section>
       </div>
 

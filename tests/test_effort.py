@@ -75,6 +75,9 @@ class EffortApiTest(unittest.TestCase):
     def test_get_effort_page(self):
         response = self.client.get("/effort")
         self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        self.assertIn("定型（案件に出さない）", html)
+        self.assertIn("工数にだけ残します。", html)
 
     def test_load_drops_holiday_row(self):
         response = self.client.get("/api/effort")
@@ -160,6 +163,78 @@ class EffortApiTest(unittest.TestCase):
         self.assertEqual(deleted.status_code, 204)
         board = self.client.get("/api/effort").get_json()
         self.assertEqual(board["effort_pins"], [])
+
+    def test_effort_routines_create_pin_and_hours(self):
+        created = self.client.post("/api/effort-routines", json={"name": "定例"})
+        self.assertEqual(created.status_code, 201)
+        routine = created.get_json()
+        self.assertEqual(routine["name"], "定例")
+        self.assertTrue(routine["id"])
+
+        board = self.client.get("/api/effort").get_json()
+        self.assertEqual(board["effort_routines"], [routine])
+        project_task_ids = [
+            task["id"]
+            for project in board["projects"]
+            for task in project["tasks"]
+        ]
+        self.assertNotIn(routine["id"], project_task_ids)
+
+        pinned = self.client.post(
+            "/api/effort-pins",
+            json={"month": "2026-08", "task_id": routine["id"]},
+        )
+        self.assertEqual(pinned.status_code, 201)
+        hours = self.client.post(
+            "/api/effort",
+            json={"date": "2026-08-04", "task_id": routine["id"], "hours": 1.5},
+        )
+        self.assertEqual(hours.status_code, 201)
+        self.assertEqual(hours.get_json()["hours"], 1.5)
+
+        dashboard = self.client.get("/api/dashboard").get_json()
+        dash_ids = [
+            task["id"]
+            for project in dashboard["projects"]
+            for task in project["tasks"]
+        ]
+        self.assertNotIn(routine["id"], dash_ids)
+        projects = self.client.get("/api/projects").get_json()["projects"]
+        self.assertEqual(projects[0]["task_count"], 1)
+        tasks = self.client.get("/api/tasks?project_id=p1").get_json()["tasks"]
+        self.assertEqual([task["id"] for task in tasks], ["t1"])
+
+    def test_effort_routine_rejects_empty_name(self):
+        response = self.client.post("/api/effort-routines", json={"name": "  "})
+        self.assertEqual(response.status_code, 400)
+
+    def test_effort_routine_survives_project_delete(self):
+        routine = self.client.post("/api/effort-routines", json={"name": "事務"}).get_json()
+        self.client.post(
+            "/api/effort-pins",
+            json={"month": "2026-08", "task_id": routine["id"]},
+        )
+        self.client.post(
+            "/api/effort",
+            json={"date": "2026-08-04", "task_id": routine["id"], "hours": 2},
+        )
+        deleted = self.client.delete("/api/projects/p1")
+        self.assertEqual(deleted.status_code, 204)
+        board = self.client.get("/api/effort").get_json()
+        self.assertEqual(board["effort_routines"], [routine])
+        self.assertEqual(board["effort_pins"], [{"month": "2026-08", "task_id": routine["id"]}])
+        self.assertEqual(len(board["effort"]), 1)
+        self.assertEqual(board["effort"][0]["task_id"], routine["id"])
+        self.assertEqual(board["projects"], [])
+
+    def test_effort_routine_without_projects(self):
+        self.client.delete("/api/projects/p1")
+        created = self.client.post("/api/effort-routines", json={"name": "日報"})
+        self.assertEqual(created.status_code, 201)
+        routine = created.get_json()
+        board = self.client.get("/api/effort").get_json()
+        self.assertEqual(board["projects"], [])
+        self.assertEqual(board["effort_routines"], [routine])
 
 
 if __name__ == "__main__":

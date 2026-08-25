@@ -11,6 +11,7 @@ var effortMonth = null;
 var effortStatusTimer = null;
 var effortAddStartPicker = null;
 var effortAddEndPicker = null;
+var EFFORT_ROUTINE_ID = "__routine__";
 
 function isEffortPage() {
   return parseRoute().page === "effort";
@@ -39,6 +40,29 @@ function setEffortStatus(message, kind) {
 
 function formatHours(value) {
   return String(Number(value));
+}
+
+function effortSubtotalRow(plan, hours, hasPlan) {
+  var tr = document.createElement("tr");
+  tr.className = "effort-subtotal";
+  var label = document.createElement("th");
+  label.colSpan = 3;
+  label.scope = "row";
+  label.textContent = "小計";
+  var planTd = document.createElement("td");
+  planTd.className = "num task-plan";
+  planTd.textContent = hasPlan ? formatHours(plan) : "未設定";
+  var hourTd = document.createElement("td");
+  hourTd.className = "num task-actual";
+  hourTd.textContent = formatHours(hours);
+  var deltaTd = document.createElement("td");
+  deltaTd.className = "num";
+  deltaTd.textContent = formatDelta(hours, plan, hasPlan);
+  tr.appendChild(label);
+  tr.appendChild(planTd);
+  tr.appendChild(hourTd);
+  tr.appendChild(deltaTd);
+  return tr;
 }
 
 function formatDelta(actual, planned, hasPlan) {
@@ -185,6 +209,9 @@ function isEffortPinned(taskId, year, month) {
 }
 
 function taskOverlaps(task, from, to) {
+  if (!task || task.is_routine || !task.start || !task.end) {
+    return false;
+  }
   return task.start <= to && task.end >= from;
 }
 
@@ -201,6 +228,14 @@ function effortVisibleTasks(range) {
         (row.hours || row.planned);
     });
   });
+}
+
+function effortTableGroups() {
+  var groups = effortProjects.slice();
+  if (effortTasks.some(function (task) { return task.is_routine; })) {
+    groups = groups.concat([{ id: EFFORT_ROUTINE_ID, name: "定型" }]);
+  }
+  return groups;
 }
 
 function effortUnassignedTasks() {
@@ -245,7 +280,14 @@ function effortAssignedProjects(year, month) {
   });
   return effortProjects.filter(function (project) {
     return byProject[project.id];
-  }).map(function (project) {
+  }).concat(
+    byProject[EFFORT_ROUTINE_ID]
+      ? [{ id: EFFORT_ROUTINE_ID, name: "定型", taskCount: byProject[EFFORT_ROUTINE_ID].taskCount, hours: byProject[EFFORT_ROUTINE_ID].hours }]
+      : []
+  ).map(function (project) {
+    if (project.id === EFFORT_ROUTINE_ID) {
+      return project;
+    }
     return {
       id: project.id,
       name: project.name,
@@ -302,6 +344,18 @@ function applyEffortBoard(data) {
     });
     (project.days_off || []).forEach(function (item) {
       effortDaysOff.push(item);
+    });
+  });
+  (data.effort_routines || []).forEach(function (item) {
+    effortTasks.push({
+      id: item.id,
+      name: item.name,
+      project_id: EFFORT_ROUTINE_ID,
+      is_routine: true,
+      progress: 0,
+      start: "",
+      end: "",
+      row_type: "routine"
     });
   });
 }
@@ -387,21 +441,25 @@ function fillEffortPickTable(tbodyId, selectAllId, wrapSelector, tasks) {
     box.setAttribute("aria-label", task.name + " を選択");
     checkTd.appendChild(box);
     var projectTd = document.createElement("td");
-    projectTd.textContent = project ? project.name : "";
+    projectTd.textContent = task.is_routine ? "定型" : (project ? project.name : "");
     var taskTd = document.createElement("td");
     taskTd.textContent = task.name;
     var statusTd = document.createElement("td");
-    var status = taskStatusLabel(task);
-    var badge = document.createElement("span");
-    badge.className = "tbl-status";
-    badge.setAttribute("data-status", status);
-    badge.textContent = status;
-    statusTd.appendChild(badge);
-    if (isOverdue(task)) {
-      var overdue = document.createElement("span");
-      overdue.className = "tbl-overdue";
-      overdue.textContent = "遅延";
-      statusTd.appendChild(overdue);
+    if (task.is_routine) {
+      statusTd.textContent = "定型";
+    } else {
+      var status = taskStatusLabel(task);
+      var badge = document.createElement("span");
+      badge.className = "tbl-status";
+      badge.setAttribute("data-status", status);
+      badge.textContent = status;
+      statusTd.appendChild(badge);
+      if (isOverdue(task)) {
+        var overdue = document.createElement("span");
+        overdue.className = "tbl-overdue";
+        overdue.textContent = "遅延";
+        statusTd.appendChild(overdue);
+      }
     }
     tr.appendChild(checkTd);
     tr.appendChild(projectTd);
@@ -605,11 +663,41 @@ function bindEffortDatePickers() {
   });
 }
 
+function syncEffortCreateKind() {
+  var form = document.getElementById("effort-add-form");
+  var modal = document.getElementById("effort-assign-modal");
+  var noProjects = effortProjects.length === 0;
+  var selected = document.querySelector('#effort-add-form input[name="effort_add_kind"]:checked');
+  var kind = noProjects ? "routine" : (selected ? selected.value : "project");
+  if (noProjects) {
+    var routineRadio = document.querySelector('#effort-add-form input[name="effort_add_kind"][value="routine"]');
+    if (routineRadio) {
+      routineRadio.checked = true;
+    }
+  }
+  form.setAttribute("data-add-kind", kind);
+  form.setAttribute("data-no-projects", noProjects ? "true" : "false");
+  modal.setAttribute("data-add-kind", kind);
+  modal.setAttribute("data-no-projects", noProjects ? "true" : "false");
+  document.getElementById("effort-add-project").required = kind === "project";
+  document.getElementById("effort-add-start").required = kind === "project";
+  document.getElementById("effort-add-end").required = kind === "project";
+  document.getElementById("effort-add-submit").disabled = kind === "project" && noProjects;
+}
+
 function resetEffortCreateFields() {
   var range = effortMonthRange(effortYear, effortMonth);
   fillEffortProjectSelect();
   document.getElementById("effort-add-name").value = "";
-  document.getElementById("effort-add-submit").disabled = effortProjects.length === 0;
+  var projectRadio = document.querySelector('#effort-add-form input[name="effort_add_kind"][value="project"]');
+  if (projectRadio) {
+    projectRadio.checked = effortProjects.length > 0;
+  }
+  var routineRadio = document.querySelector('#effort-add-form input[name="effort_add_kind"][value="routine"]');
+  if (routineRadio && effortProjects.length === 0) {
+    routineRadio.checked = true;
+  }
+  syncEffortCreateKind();
   if (effortAddStartPicker && effortAddEndPicker) {
     effortAddEndPicker.set("minDate", null);
     effortAddStartPicker.set("maxDate", null);
@@ -629,8 +717,7 @@ function closeEffortDialogs() {
 }
 
 function updateEffortEmptyState() {
-  var empty = effortRealTaskCount() === 0;
-  document.getElementById("page-effort").setAttribute("data-effort-empty", empty ? "true" : "false");
+  document.getElementById("page-effort").setAttribute("data-effort-empty", "false");
 }
 
 function getEffortDayEvents(dateStr) {
@@ -643,8 +730,8 @@ function getEffortDayEvents(dateStr) {
     });
     return {
       title: (task ? task.name : row.task_id) + " " + formatHours(row[field]) + "時間",
-      status: task ? taskStatusLabel(task) : "未着手",
-      overdue: field === "hours" && task ? isOverdue(task) : false,
+      status: task && task.is_routine ? "定型" : (task ? taskStatusLabel(task) : "未着手"),
+      overdue: field === "hours" && task && !task.is_routine ? isOverdue(task) : false,
       planned: field === "planned"
     };
   });
@@ -742,10 +829,16 @@ function renderEffort() {
     table.appendChild(thead);
     var tbody = document.createElement("tbody");
     var anyPlan = false;
-    effortProjects.forEach(function (project) {
+    effortTableGroups().forEach(function (project) {
       var rows = visible.filter(function (task) {
         return task.project_id === project.id;
       });
+      if (!rows.length) {
+        return;
+      }
+      var projectPlan = 0;
+      var projectHours = 0;
+      var projectHasPlan = false;
       rows.forEach(function (task, index) {
         var month = 0;
         var monthPlan = 0;
@@ -765,6 +858,11 @@ function renderEffort() {
         });
         listPlanTotal += monthPlan;
         listHourTotal += month;
+        projectPlan += monthPlan;
+        projectHours += month;
+        if (hasPlan) {
+          projectHasPlan = true;
+        }
         var tr = document.createElement("tr");
         if (index === 0) {
           var projectTd = document.createElement("td");
@@ -774,17 +872,25 @@ function renderEffort() {
           tr.appendChild(projectTd);
         }
         var taskTd = document.createElement("td");
-        var link = document.createElement("a");
-        link.href = projectPath(task.project_id);
-        link.setAttribute("data-nav", "");
-        link.textContent = task.name;
-        taskTd.appendChild(link);
+        if (task.is_routine) {
+          taskTd.textContent = task.name;
+        } else {
+          var link = document.createElement("a");
+          link.href = projectPath(task.project_id);
+          link.setAttribute("data-nav", "");
+          link.textContent = task.name;
+          taskTd.appendChild(link);
+        }
         var statusTd = document.createElement("td");
         statusTd.className = "col-status";
-        var status = taskStatusLabel(task);
-        statusTd.innerHTML =
-          '<span class="tbl-status" data-status="' + escapeHtml(status) + '">' + escapeHtml(status) + "</span>" +
-          (isOverdue(task) ? '<span class="tbl-overdue">遅延</span>' : "");
+        if (task.is_routine) {
+          statusTd.textContent = "定型";
+        } else {
+          var status = taskStatusLabel(task);
+          statusTd.innerHTML =
+            '<span class="tbl-status" data-status="' + escapeHtml(status) + '">' + escapeHtml(status) + "</span>" +
+            (isOverdue(task) ? '<span class="tbl-overdue">遅延</span>' : "");
+        }
         var planTd = document.createElement("td");
         planTd.className = "num task-plan";
         planTd.textContent = hasPlan ? formatHours(monthPlan) : "未設定";
@@ -801,6 +907,7 @@ function renderEffort() {
         tr.appendChild(deltaTd);
         tbody.appendChild(tr);
       });
+      tbody.appendChild(effortSubtotalRow(projectPlan, projectHours, projectHasPlan));
     });
     table.appendChild(tbody);
     var tfoot = document.createElement("tfoot");
@@ -840,12 +947,21 @@ function renderEffortAssigned() {
   list.hidden = false;
   items.forEach(function (item) {
     var li = document.createElement("li");
-    li.innerHTML =
-      '<a class="effort-assigned-card" href="' + projectPath(item.id) + '" data-nav>' +
-      '<div class="effort-assigned-head"><h3>' + escapeHtml(item.name) +
-      '</h3><span class="open-label">開く</span></div>' +
-      '<p class="effort-assigned-meta">割り当て ' + item.taskCount +
-      " 件　今月の実績 " + formatHours(item.hours) + " H</p></a>";
+    if (item.id === EFFORT_ROUTINE_ID) {
+      li.innerHTML =
+        '<div class="effort-assigned-card effort-assigned-card--static">' +
+        '<div class="effort-assigned-head"><h3>' + escapeHtml(item.name) +
+        "</h3></div>" +
+        '<p class="effort-assigned-meta">割り当て ' + item.taskCount +
+        " 件　今月の実績 " + formatHours(item.hours) + " H</p></div>";
+    } else {
+      li.innerHTML =
+        '<a class="effort-assigned-card" href="' + projectPath(item.id) + '" data-nav>' +
+        '<div class="effort-assigned-head"><h3>' + escapeHtml(item.name) +
+        '</h3><span class="open-label">開く</span></div>' +
+        '<p class="effort-assigned-meta">割り当て ' + item.taskCount +
+        " 件　今月の実績 " + formatHours(item.hours) + " H</p></a>";
+    }
     list.appendChild(li);
   });
 }
@@ -916,7 +1032,7 @@ function renderEffortPlanTable(year, month, visible, range) {
     dayPlan[initDay] = 0;
     dayHour[initDay] = 0;
   }
-  effortProjects.forEach(function (project) {
+  effortTableGroups().forEach(function (project) {
     var rows = visible.filter(function (task) {
       return task.project_id === project.id;
     });
@@ -1261,6 +1377,9 @@ function bindEffortUi() {
   document.getElementById("effort-assign-back").addEventListener("click", function () {
     setEffortAssignMode("pick");
   });
+  document.querySelectorAll('#effort-add-form input[name="effort_add_kind"]').forEach(function (radio) {
+    radio.addEventListener("change", syncEffortCreateKind);
+  });
   document.getElementById("effort-unpin-cancel").addEventListener("click", closeEffortUnpin);
   ["effort-assign-modal", "effort-unpin-modal"].forEach(function (id) {
     document.getElementById(id).addEventListener("click", function (event) {
@@ -1320,29 +1439,44 @@ function bindEffortUi() {
 
   document.getElementById("effort-add-form").addEventListener("submit", function (event) {
     event.preventDefault();
-    var projectId = document.getElementById("effort-add-project").value;
+    var kind = document.getElementById("effort-add-form").getAttribute("data-add-kind") || "project";
     var name = document.getElementById("effort-add-name").value.trim();
-    var start = effortPickerIso(effortAddStartPicker, "effort-add-start");
-    var end = effortPickerIso(effortAddEndPicker, "effort-add-end");
-    if (!projectId || !name || !start || !end) {
-      setEffortStatus("プロジェクト、タスク名、期間を入力してください。", "error");
+    if (!name) {
+      setEffortStatus("タスク名を入力してください。", "error");
       return;
     }
-    if (start > end) {
-      setEffortStatus("終了日は開始日以降にしてください。", "error");
-      return;
+    var created;
+    if (kind === "routine") {
+      created = api("/api/effort-routines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name })
+      });
+    } else {
+      var projectId = document.getElementById("effort-add-project").value;
+      var start = effortPickerIso(effortAddStartPicker, "effort-add-start");
+      var end = effortPickerIso(effortAddEndPicker, "effort-add-end");
+      if (!projectId || !start || !end) {
+        setEffortStatus("プロジェクト、タスク名、期間を入力してください。", "error");
+        return;
+      }
+      if (start > end) {
+        setEffortStatus("終了日は開始日以降にしてください。", "error");
+        return;
+      }
+      created = api("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project_id: projectId,
+          name: name,
+          start: start,
+          end: end,
+          progress: 0
+        })
+      });
     }
-    api("/api/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        project_id: projectId,
-        name: name,
-        start: start,
-        end: end,
-        progress: 0
-      })
-    }).then(function (task) {
+    created.then(function (task) {
       return api("/api/effort-pins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1353,7 +1487,9 @@ function bindEffortUi() {
       });
     }).then(function () {
       closeEffortAssign();
-      return refreshEffort("タスクを追加して割り当てました。");
+      return refreshEffort(
+        kind === "routine" ? "定型タスクを追加して割り当てました。" : "タスクを追加して割り当てました。"
+      );
     }).catch(function (error) {
       console.error(error);
       setEffortStatus("追加に失敗しました: " + error.message, "error");

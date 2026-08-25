@@ -60,6 +60,17 @@
   outline-offset: 2px;
 }
 
+.effort-assigned-card--static {
+  cursor: default;
+}
+
+.effort-assigned-card--static:hover,
+.effort-assigned-card--static:focus-visible {
+  border-color: var(--color-border);
+  background: #fff;
+  outline: none;
+}
+
 .effort-assigned-head {
   display: flex;
   align-items: baseline;
@@ -131,6 +142,16 @@
 .effort-task-table .col-status {
   width: 1%;
   white-space: nowrap;
+}
+
+.effort-task-table .effort-subtotal th,
+.effort-task-table .effort-subtotal td {
+  background: #e8eef5;
+  font-weight: 700;
+}
+
+.effort-task-table .effort-subtotal th {
+  box-shadow: inset 3px 0 0 var(--color-accent);
 }
 
 .effort-task-table tfoot th,
@@ -389,12 +410,54 @@
   background: var(--color-bg);
 }
 
+.effort-add-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  min-height: 40px;
+}
+
+.effort-add-kind label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #24486f;
+  cursor: pointer;
+}
+
+.effort-add-kind input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--color-accent);
+}
+
 form.effort-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
   width: 100%;
   min-width: 0;
+}
+
+#effort-add-routine-note {
+  display: none;
+}
+
+#effort-assign-modal[data-add-kind="routine"] #effort-add-routine-note {
+  display: block;
+}
+
+#effort-add-form[data-add-kind="routine"] .effort-add-for-project,
+#effort-assign-modal[data-add-kind="routine"] #effort-add-project-note,
+#effort-add-form[data-no-projects="true"] .effort-add-kind-row {
+  display: none;
 }
 
 #effort-assign-modal[data-assign-mode="pick"] .effort-assign-mode--create,

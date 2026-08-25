@@ -1,4 +1,4 @@
-<main id="page-effort" class="page-shell effort-page" hidden data-effort-panel="days" data-effort-view="actual" data-effort-empty="true">
+<main id="page-effort" class="page-shell effort-page" hidden data-effort-panel="days" data-effort-view="actual" data-effort-empty="false">
   <header class="app-bar">
     <nav class="breadcrumb" aria-label="パンくず">
       <div class="breadcrumb-path">
@@ -11,7 +11,7 @@
   </header>
   <p id="effort-status" class="page-status" role="status" aria-live="polite"></p>
 
-  <p class="empty-note effort-empty">工数は、既存のタスクに時間を記録します。先にプロジェクトとタスクを追加してください。<a href="/" data-nav>ダッシュボード</a></p>
+  <p class="empty-note effort-empty">工数は、既存のタスクか定型タスクに時間を記録します。月次計画から割り当てられます。<a href="/" data-nav>ダッシュボード</a></p>
 
   <div class="effort-populated">
     <section class="summary" aria-label="今月の状況">
@@ -90,7 +90,7 @@
   </div>
 </main>
 
-<dialog id="effort-assign-modal" aria-labelledby="effort-assign-title" data-assign-mode="pick">
+<dialog id="effort-assign-modal" aria-labelledby="effort-assign-title" data-assign-mode="pick" data-add-kind="project">
   <div class="task-modal-inner task-modal-inner--wide">
     <h2 id="effort-assign-title">タスクを割り当て</h2>
     <div class="effort-assign-mode effort-assign-mode--pick">
@@ -123,9 +123,23 @@
     </div>
     <div class="effort-assign-mode effort-assign-mode--create">
       <h3 id="effort-assign-create-heading">新しいタスクを作る</h3>
-      <p class="effort-dialog-note">既存の案件にタスクを追加し、今月の表に出します。</p>
-      <form id="effort-add-form" class="effort-form effort-form--create">
-        <div class="dpr-time-row">
+      <p class="effort-dialog-note" id="effort-add-project-note">既存の案件にタスクを追加し、今月の表に出します。</p>
+      <p class="effort-dialog-note" id="effort-add-routine-note">工数にだけ残します。プロジェクト管理のガントやカレンダーには出ません。</p>
+      <form id="effort-add-form" class="effort-form effort-form--create" data-add-kind="project">
+        <div class="dpr-time-row effort-add-kind-row">
+          <span class="dpr-row-label" id="effort-add-kind-label">種類</span>
+          <div class="effort-add-kind" role="radiogroup" aria-labelledby="effort-add-kind-label">
+            <label>
+              <input type="radio" name="effort_add_kind" value="project" checked>
+              案件のタスク
+            </label>
+            <label>
+              <input type="radio" name="effort_add_kind" value="routine">
+              定型（案件に出さない）
+            </label>
+          </div>
+        </div>
+        <div class="dpr-time-row effort-add-for-project">
           <span class="dpr-row-label" id="effort-add-project-label">プロジェクト</span>
           <select id="effort-add-project" name="project_id" class="dpr-field" required aria-labelledby="effort-add-project-label"></select>
         </div>
@@ -133,7 +147,7 @@
           <span class="dpr-row-label" id="effort-add-name-label">タスク名</span>
           <input id="effort-add-name" name="name" class="dpr-field" type="text" required maxlength="80" aria-labelledby="effort-add-name-label">
         </div>
-        <div class="dpr-time-row">
+        <div class="dpr-time-row effort-add-for-project">
           <span class="dpr-row-label" id="effort-add-start-label">開始日</span>
           <div class="dpr-input-row">
             <input type="text" id="effort-add-start" name="start" class="dpr-input" placeholder="YYYY/MM/DD" readonly autocomplete="off" required aria-labelledby="effort-add-start-label">
@@ -145,7 +159,7 @@
             <button type="button" class="dpr-clear-btn" id="effort-add-start-clear" aria-label="開始日をクリア">×</button>
           </div>
         </div>
-        <div class="dpr-time-row">
+        <div class="dpr-time-row effort-add-for-project">
           <span class="dpr-row-label" id="effort-add-end-label">終了日</span>
           <div class="dpr-input-row">
             <input type="text" id="effort-add-end" name="end" class="dpr-input" placeholder="YYYY/MM/DD" readonly autocomplete="off" required aria-labelledby="effort-add-end-label">

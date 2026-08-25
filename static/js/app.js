@@ -263,8 +263,10 @@ addProjectBtn.addEventListener("click", function () {
   openProjectModal("add");
 });
 
-dashAddProjectBtn.addEventListener("click", function () {
-  openProjectModal("add");
+document.querySelectorAll(".dash-add-project").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    openProjectModal("add");
+  });
 });
 
 projectMenuBtn.addEventListener("click", function (event) {

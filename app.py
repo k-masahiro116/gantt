@@ -244,6 +244,20 @@ def real_task_ids(payload: dict) -> set[str]:
     return ids
 
 
+def effort_routine_ids(payload: dict) -> set[str]:
+    ids: set[str] = set()
+    for item in payload.get("effort_routines") or []:
+        if isinstance(item, dict):
+            item_id = str(item.get("id") or "").strip()
+            if item_id:
+                ids.add(item_id)
+    return ids
+
+
+def effort_target_ids(payload: dict) -> set[str]:
+    return real_task_ids(payload) | effort_routine_ids(payload)
+
+
 def find_effort(payload: dict, effort_id: str) -> dict | None:
     for row in payload.get("effort") or []:
         if row.get("id") == effort_id:
@@ -400,7 +414,12 @@ def all_entity_ids(payload: dict) -> set[str]:
     for project in payload["projects"]:
         for item in project.get("days_off", []):
             ids.add(item["id"])
+    ids.update(effort_routine_ids(payload))
     return ids
+
+
+def public_effort_routine(item: dict) -> dict:
+    return {"id": item["id"], "name": item["name"]}
 
 
 def find_project(payload: dict, project_id: str) -> dict | None:
@@ -492,10 +511,35 @@ def migrate_project_rows(raw: dict, used_ids: set[str]) -> tuple[list[dict], lis
     return tasks, days_off
 
 
+def normalize_effort_routines(raw_routines: object, payload: dict) -> list[dict]:
+    if not isinstance(raw_routines, list):
+        return []
+    used_ids = all_entity_ids(payload)
+    seen: set[str] = set()
+    items: list[dict] = []
+    for raw in raw_routines:
+        if not isinstance(raw, dict):
+            continue
+        try:
+            name = parse_name(raw.get("name"))
+        except ApiError:
+            continue
+        item_id = str(raw.get("id") or "").strip()
+        if not item_id or not ID_RE.fullmatch(item_id) or item_id in used_ids or item_id in seen:
+            item_id = unique_entity_id(name, "routine", used_ids)
+        else:
+            used_ids.add(item_id)
+        if item_id in seen:
+            continue
+        seen.add(item_id)
+        items.append({"id": item_id, "name": name})
+    return items
+
+
 def normalize_effort_list(raw_effort: object, payload: dict) -> list[dict]:
     if not isinstance(raw_effort, list):
         return []
-    known_tasks = real_task_ids(payload)
+    known_tasks = effort_target_ids(payload)
     used_ids = all_entity_ids(payload)
     seen_keys: set[tuple[str, str]] = set()
     rows: list[dict] = []
@@ -543,7 +587,7 @@ def normalize_effort_list(raw_effort: object, payload: dict) -> list[dict]:
 def normalize_effort_pins(raw_pins: object, payload: dict) -> list[dict]:
     if not isinstance(raw_pins, list):
         return []
-    known_tasks = real_task_ids(payload)
+    known_tasks = effort_target_ids(payload)
     seen: set[tuple[str, str]] = set()
     pins: list[dict] = []
     for raw in raw_pins:
@@ -565,16 +609,23 @@ def normalize_effort_pins(raw_pins: object, payload: dict) -> list[dict]:
 
 
 def attach_effort(payload: dict, raw: dict) -> dict:
+    payload["effort_routines"] = normalize_effort_routines(raw.get("effort_routines"), payload)
     payload["effort"] = normalize_effort_list(raw.get("effort"), payload)
     payload["effort_pins"] = normalize_effort_pins(raw.get("effort_pins"), payload)
     return payload
 
 
 def effort_needs_persist(raw: dict, normalized: dict) -> bool:
-    if not isinstance(raw.get("effort"), list) and not isinstance(raw.get("effort_pins"), list):
+    if (
+        not isinstance(raw.get("effort"), list)
+        and not isinstance(raw.get("effort_pins"), list)
+        and not isinstance(raw.get("effort_routines"), list)
+    ):
         return False
-    return raw.get("effort") != normalized.get("effort") or raw.get("effort_pins") != normalized.get(
-        "effort_pins"
+    return (
+        raw.get("effort") != normalized.get("effort")
+        or raw.get("effort_pins") != normalized.get("effort_pins")
+        or raw.get("effort_routines") != normalized.get("effort_routines")
     )
 
 
@@ -816,6 +867,9 @@ def effort_board_payload(payload: dict, from_date: str | None, to_date: str | No
         "holidays": dict(NATIONAL_HOLIDAYS),
         "effort": effort_rows,
         "effort_pins": [public_effort_pin(pin) for pin in payload.get("effort_pins") or []],
+        "effort_routines": [
+            public_effort_routine(item) for item in payload.get("effort_routines") or []
+        ],
         "projects": projects,
     }
 
@@ -825,7 +879,7 @@ def upsert_effort_row(payload: dict, body: dict, current: dict | None) -> dict:
     task_id = str(body.get("task_id") or (current or {}).get("task_id") or "").strip()
     if not task_id:
         raise ApiError("task_id は必須です")
-    if task_id not in real_task_ids(payload):
+    if task_id not in effort_target_ids(payload):
         raise ApiError("タスクが見つかりません", 404)
     if is_effort_blocked(date_str, payload):
         raise ApiError(f"{effort_block_reason(date_str, payload)}のため工数を入力できません")
@@ -1241,7 +1295,7 @@ def create_effort_pin():
         raise ApiError("task_id は必須です")
     with _lock:
         payload = load_payload()
-        if task_id not in real_task_ids(payload):
+        if task_id not in effort_target_ids(payload):
             raise ApiError("タスクが見つかりません", 404)
         pins = payload.setdefault("effort_pins", [])
         if not any(pin["month"] == month and pin["task_id"] == task_id for pin in pins):
@@ -1269,6 +1323,20 @@ def delete_effort_pin():
             raise ApiError("ピンが見つかりません", 404)
         save_payload(payload)
     return ("", 204)
+
+
+@app.post("/api/effort-routines")
+def create_effort_routine():
+    body = require_json_object()
+    name = parse_name(body.get("name"))
+    with _lock:
+        payload = load_payload()
+        used = all_entity_ids(payload) | all_effort_ids(payload)
+        item_id = unique_entity_id(name, "routine", used)
+        item = {"id": item_id, "name": name}
+        payload.setdefault("effort_routines", []).append(item)
+        save_payload(payload)
+    return jsonify(public_effort_routine(item)), 201
 
 
 if __name__ == "__main__":

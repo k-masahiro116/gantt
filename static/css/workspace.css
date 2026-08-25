@@ -22,6 +22,7 @@
 }
 
 .project-bar select {
+  box-sizing: border-box;
   min-height: 40px;
   min-width: 220px;
   max-width: 100%;
@@ -31,32 +32,6 @@
   background: #ffffff;
   color: #1a2332;
   font: inherit;
-}
-
-.project-bar button,
-.project-menu-panel button,
-.form-actions button,
-.task-row-actions button,
-.today-btn,
-.timeline-toggle,
-.add-task-btn,
-#undo-btn {
-  min-height: 40px;
-  padding: 8px 16px;
-  border: 1px solid #afc1d6;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #24486f;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.project-bar button:disabled,
-.add-task-btn:disabled,
-.today-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .project-menu {
@@ -113,7 +88,17 @@
 }
 
 .timeline-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+}
+
+.timeline-toggle svg {
+  display: block;
 }
 
 .timeline-toggle[aria-pressed="true"] {

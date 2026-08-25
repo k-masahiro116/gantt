@@ -6,7 +6,7 @@ Python で動く日程管理 Web アプリです。構成は **ダッシュボ�
 |---|---|---|
 | ダッシュボード | 複数案件を見て、今日どれを開くかを決める玄関 | `/` |
 | プロジェクト管理 | 1 件の案件を直す作業場。ガント / カレンダー / タスクと、右のタイムライン | `/project/<id>` |
-| 工数管理 | 案件をまたぎ、暦月で自分の時間を既存タスクに記録する | `/effort`（仕様は [docs/effort.md](docs/effort.md)） |
+| 工数管理 | 案件をまたぎ、暦月で自分の時間を既存タスクに記録する | `/effort`（仕様は [docs/specs/effort.md](./docs/specs/effort.md)） |
 
 プロジェクト管理のチャートは [Frappe Gantt](https://github.com/frappe/gantt) です。フロントの描画は [コピペ de UI のガントチャートサンプル](https://copipe-de-ui.net/examples/chart-gantt-1) をベースに、Python 側でデータを持ち、閲覧・追加・更新します。
 
@@ -123,7 +123,7 @@ Python で動く日程管理 Web アプリです。構成は **ダッシュボ�
 | `hours` | いいえ | その日の実績時間。0 以上 24 以下。0.5 刻み |
 | `note` | いいえ | 短いメモ |
 
-同じ日・同じタスクは 1 行です。形の詳細は [docs/effort.md](docs/effort.md) です。
+同じ日・同じタスクは 1 行です。形の詳細は [docs/specs/effort.md](./docs/specs/effort.md) です。
 
 ## 画面
 
@@ -131,7 +131,7 @@ Python で動く日程管理 Web アプリです。構成は **ダッシュボ�
 
 ### ダッシュボード（`/`）
 
-今日の日付、遅延・今日の件数、今日やること、プロジェクトカード。右列に工数計画（枠をクリックすると工数管理へ）と見通し。ヘッダーの「工数管理」でも同じ画面へ行けます。主ボタンは「プロジェクトを追加」。日程はここでは変えません。
+今日の日付、遅延・今日の件数、今日やること、プロジェクトカード。右列に工数計画（枠をクリックすると工数管理へ）と見通し。ヘッダーの「工数管理」でも同じ画面へ行けます。案件の追加はプロジェクト一覧の末尾です。日程はここでは変えません。
 
 ### プロジェクト管理（`/project/<id>`）
 
@@ -141,7 +141,7 @@ Python で動く日程管理 Web アプリです。構成は **ダッシュボ�
 2. **カレンダー**（`/project/<id>/calendar`）: 月カレンダー。日付から予定の確認、休暇・休日の追加
 3. **タスク**（`/project/<id>/tasks`）: 一覧。編集・削除・上下の並び替え
 4. ツールバーの「ガント | カレンダー | タスク」で切り替える。3 つは同時に出さない
-5. 右上「タイムライン」で開始日順の時系列を右列に表示 / 非表示（担当者は出さない）
+5. 右上の時計アイコンで開始日順の時系列を右列に表示 / 非表示（担当者は出さない）
 6. 改名・削除は「…」メニュー
 7. バーをクリックして詳細、詳細の Edit で編集。ドラッグで日程変更
 8. 休暇・休日はタスクにしない。ガントでは土日と同じ縦の背景色
@@ -150,7 +150,7 @@ Python で動く日程管理 Web アプリです。構成は **ダッシュボ�
 
 ### 工数管理（`/effort`）
 
-この PC の利用者が、暦月で計画と実績を記録します。入口はダッシュボードのヘッダー「工数管理」と右列の工数計画枠。日別はカレンダーと月次計画（縦=案件、横=日付）を切り替え、月次計画からタスクを割り当てられます。新しいタスクは割り当てモーダル内で作れます。出すもの・操作の正は [docs/effort.md](docs/effort.md)。見た目は [docs/effort-mock.html](docs/effort-mock.html)。
+この PC の利用者が、暦月で計画と実績を記録します。入口はダッシュボードのヘッダー「工数管理」と右列の工数計画枠。日別はカレンダーと月次計画（縦=案件、横=日付）を切り替え、月次計画からタスクを割り当てられます。新しいタスクは割り当てモーダル内で、案件のタスクか定型として作れます。定型は工数にだけ残り、プロジェクト管理には出ません。出すもの・操作の正は [docs/specs/effort.md](./docs/specs/effort.md)。
 
 読み込み中・保存中・失敗時はステータスを出します。小画面ではガントを横スクロールできます。デスクトップでの利用を想定しています。
 
@@ -170,29 +170,26 @@ Python で動く日程管理 Web アプリです。構成は **ダッシュボ�
 | `POST` | `/api/days-off` | 休暇・休日の追加（`project_id`, `kind`, `name`, `start`, `end`） |
 | `PATCH` | `/api/days-off/<id>` | 休暇・休日の更新 |
 | `DELETE` | `/api/days-off/<id>` | 休暇・休日の削除 |
-| `GET` | `/api/effort` | 案件横断の工数。任意で `from` / `to`。`effort`、`effort_pins`、案件と実タスク、`days_off`、祝日 |
-| `POST` | `/api/effort` | 同じ日・同じタスクを upsert。`date` と `task_id`。任意で `planned` / `hours` / `note` |
+| `GET` | `/api/effort` | 案件横断の工数。任意で `from` / `to`。`effort`、`effort_pins`、`effort_routines`、案件と実タスク、`days_off`、祝日 |
+| `POST` | `/api/effort` | 同じ日・同じタスクを upsert。`date` と `task_id`（実タスクまたは定型）。任意で `planned` / `hours` / `note` |
 | `PATCH` | `/api/effort/<id>` | 行の更新。画面の削除は `hours` と `note` を空にする |
 | `DELETE` | `/api/effort/<id>` | 行ごと削除 |
 | `POST` | `/api/effort-pins` | その月の表にタスクを割り当て（`month`, `task_id`） |
 | `DELETE` | `/api/effort-pins` | その月のピンを外す（`month`, `task_id`） |
+| `POST` | `/api/effort-routines` | 工数だけの定型を追加（`name`）。プロジェクト管理には出ない |
 
-画面は `GET /` がダッシュボード、`GET /effort` が工数管理、`GET /project/<id>` がプロジェクト管理（ガント）、`GET /project/<id>/calendar` がカレンダー、`GET /project/<id>/tasks` がタスク一覧です。いずれも同じ HTML を返します。3 画面の枠は [docs/chrome.md](docs/chrome.md)、工数管理の本体は [docs/effort.md](docs/effort.md) です。
+画面は `GET /` がダッシュボード、`GET /effort` が工数管理、`GET /project/<id>` がプロジェクト管理（ガント）、`GET /project/<id>/calendar` がカレンダー、`GET /project/<id>/tasks` がタスク一覧です。いずれも同じ HTML を返します。3 画面の枠は [docs/specs/chrome.md](./docs/specs/chrome.md)、工数管理の本体は [docs/specs/effort.md](./docs/specs/effort.md) です。
 
 ## 設計資料
 
-起動方法・データ・API はこの README。画面の役割や改善の順番は [docs/README.md](docs/README.md) に分けてあります。
+起動方法・データ・API はこの README。設計の地図は [docs/README.md](docs/README.md) です。分類は次の 4 つです。
 
-| 種類 | ファイル | 目的 |
+| 分類 | フォルダ | 目的 |
 |---|---|---|
-| 課題 | [docs/improvements.md](docs/improvements.md) | 不足と引っかかりの棚卸し |
-| 規則 | [docs/ux-review.md](docs/ux-review.md) | クリック・色・ボタンでやってよいこと |
-| 方針 | [docs/strategy.md](docs/strategy.md) | Wave 0〜6 とやらないこと |
-| 画面設計 | [docs/chrome.md](docs/chrome.md) | 3 トップ（ダッシュボード・プロジェクト管理・工数管理）の共通枠 |
-| 画面設計 | [docs/dashboard.md](docs/dashboard.md) | ダッシュボード（今日どれを開くか）。枠は chrome.md |
-| 画面設計 | [docs/timeline.md](docs/timeline.md) | プロジェクト管理の右ペイン |
-| 画面設計 | [docs/effort.md](docs/effort.md) | 工数管理（暦月の実績）。枠は chrome.md |
-| モック | `docs/*-mock.html` | 見た目確認。仕様の正は隣の `.md` |
+| 設計思想 | [docs/philosophy/](./docs/philosophy/) | 北極星・スタック・やらないこと・Wave 0〜6（[strategy.md](./docs/philosophy/strategy.md)） |
+| 設計規則 | [docs/rules/](./docs/rules/) | クリック・色・ボタンでやってよいこと（[ux-review.md](./docs/rules/ux-review.md)）。仕様の型は [spec-template.md](./docs/rules/spec-template.md) |
+| 設計仕様 | [docs/specs/](./docs/specs/) | 画面・機能の出すもの。枠は [chrome.md](./docs/specs/chrome.md)。本体は [dashboard.md](./docs/specs/dashboard.md) / [timeline.md](./docs/specs/timeline.md) / [effort.md](./docs/specs/effort.md) / [effort-assign.md](./docs/specs/effort-assign.md) |
+| 開発の経緯 | [docs/history/](./docs/history/) | 当時の不足と引っかかり（[improvements.md](./docs/history/improvements.md)） |
 
 ## ディレクトリ
 
@@ -202,17 +199,20 @@ gantt/
 ├── app.py                 # Python エントリ
 ├── requirements.txt
 ├── docs/
-│   ├── README.md          # 設計資料の役割と読む順
-│   ├── improvements.md    # 改善点の棚卸し
-│   ├── ux-review.md       # UI 規則（採用 / 捨てる）
-│   ├── strategy.md        # 改善の波
-│   ├── chrome.md          # 3 トップの共通枠
-│   ├── dashboard.md       # ダッシュボード画面設計
-│   ├── dashboard-mock.html
-│   ├── timeline.md        # プロジェクト管理の右ペイン
-│   ├── timeline-mock.html
-│   ├── effort.md          # 工数管理の画面設計
-│   └── effort-mock.html
+│   ├── README.md          # 設計資料の地図（4 分類）
+│   ├── philosophy/        # 設計思想
+│   │   └── strategy.md
+│   ├── rules/             # 設計規則
+│   │   ├── ux-review.md
+│   │   └── spec-template.md
+│   ├── specs/             # 設計仕様
+│   │   ├── chrome.md
+│   │   ├── dashboard.md
+│   │   ├── timeline.md
+│   │   ├── effort.md
+│   │   └── effort-assign.md
+│   └── history/           # 開発の経緯
+│       └── improvements.md
 ├── data/
 │   ├── tasks.example.json # 初回用のサンプル
 │   ├── tasks.json         # 保存データ（Git 管理外。起動後に更新される）
