@@ -22,6 +22,20 @@ function persistProjectId() {
   }
 }
 
+function projectIsClosed(project) {
+  return Boolean(project && project.closed);
+}
+
+function firstOpenProjectId() {
+  var open = projects.find(function (project) {
+    return !projectIsClosed(project);
+  });
+  if (open) {
+    return open.id;
+  }
+  return projects.length ? projects[0].id : "";
+}
+
 function renderProjectSelect() {
   var previous = currentProjectId;
   projectSelect.innerHTML = "";
@@ -32,31 +46,45 @@ function renderProjectSelect() {
     projectSelect.appendChild(empty);
     projectSelect.disabled = true;
     renameProjectBtn.disabled = true;
+    if (duplicateProjectBtn) {
+      duplicateProjectBtn.disabled = true;
+    }
+    if (exportCsvBtn) {
+      exportCsvBtn.disabled = true;
+    }
     deleteProjectBtn.disabled = true;
     projectMenuBtn.disabled = true;
     openAddModalBtn.disabled = true;
     currentProjectId = "";
     persistProjectId();
     updateGanttHeading();
+    syncAppNav();
     return;
   }
   projects.forEach(function (project) {
     var option = document.createElement("option");
     option.value = project.id;
-    option.textContent = project.name;
+    option.textContent = projectIsClosed(project) ? project.name + "（完了）" : project.name;
     projectSelect.appendChild(option);
   });
   if (!projects.some(function (project) { return project.id === previous; })) {
-    currentProjectId = projects[0].id;
+    currentProjectId = firstOpenProjectId();
   }
   projectSelect.value = currentProjectId;
   projectSelect.disabled = false;
   renameProjectBtn.disabled = false;
+  if (duplicateProjectBtn) {
+    duplicateProjectBtn.disabled = false;
+  }
+  if (exportCsvBtn) {
+    exportCsvBtn.disabled = false;
+  }
   deleteProjectBtn.disabled = false;
   projectMenuBtn.disabled = false;
   openAddModalBtn.disabled = false;
   persistProjectId();
   updateGanttHeading();
+  syncAppNav();
 }
 
 function openProjectModal(mode, project) {

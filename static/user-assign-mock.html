@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>プロジェクト割当モック</title>
+  <style>
+    :root {
+      --color-accent: #2b7fe8;
+      --color-accent-dark: #1554a0;
+      --color-accent-bg: #ebf3fd;
+      --color-text: #1a2332;
+      --color-border: #d0d7e0;
+      --color-bg: #f4f6f9;
+      --color-muted: #9aa5b4;
+      --page-gutter: 32px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      max-width: 100%;
+    }
+
+    body {
+      margin: 0;
+      color: var(--color-text);
+      font-family: sans-serif;
+      background: var(--color-bg);
+      overflow-x: hidden;
+    }
+
+    .mock-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px 24px;
+      padding: 12px var(--page-gutter);
+      background: #1a2332;
+      color: #ffffff;
+      font-size: 13px;
+    }
+
+    .mock-tools button {
+      min-height: 32px;
+      padding: 4px 12px;
+      border: 1px solid #4a5568;
+      border-radius: 6px;
+      background: transparent;
+      color: #ffffff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mock-tools button[aria-pressed="true"] {
+      border-color: #ffffff;
+      background: #ffffff;
+      color: #1a2332;
+    }
+
+    .mock-tools label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .page-shell,
+    #body {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .page-shell {
+      margin: 0;
+      padding: 24px var(--page-gutter) 48px;
+      overflow-x: hidden;
+    }
+
+    .app-bar {
+      margin-bottom: 8px;
+    }
+
+    .app-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0;
+      min-height: 48px;
+      padding-top: 6px;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .app-nav-tabs {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .app-nav-tabs a {
+      position: relative;
+      z-index: 0;
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      margin-bottom: -1px;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      border-bottom: 0;
+      border-radius: 8px 8px 0 0;
+      color: var(--color-muted);
+      font-size: 16px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .app-nav-tabs a[aria-current="page"] {
+      z-index: 1;
+      color: var(--color-text);
+      background: var(--color-bg);
+      border-color: var(--color-border);
+      transform: translateY(-3px);
+      padding-bottom: 11px;
+    }
+
+    .app-bar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 4px;
+    }
+
+    .app-bar-account {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .account-name {
+      font-weight: 700;
+    }
+
+    .app-bar-account a {
+      color: var(--color-accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .page-status {
+      min-height: 1.5em;
+      margin: 0 0 16px;
+      color: #24486f;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 16px;
+    }
+
+    .toolbar-view {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .cal-nav {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .cal-nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      min-height: 32px;
+      padding: 0;
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      background: none;
+      color: var(--color-text);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .cal-nav-btn:hover {
+      background: var(--color-bg);
+    }
+
+    .cal-title {
+      min-width: 120px;
+      font-size: 18px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .today-btn {
+      box-sizing: border-box;
+      min-height: 40px;
+      padding: 8px 16px;
+      border: 1px solid #afc1d6;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #24486f;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .view-controls {
+      display: flex;
+      margin: 0;
+    }
+
+    .view-controls button {
+      min-height: 40px;
+      padding: 8px 16px;
+      border: 1px solid #afc1d6;
+      background: #ffffff;
+      color: #24486f;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .view-controls button + button {
+      border-left: 0;
+    }
+
+    .view-controls button:first-child {
+      border-radius: 6px 0 0 6px;
+    }
+
+    .view-controls button:last-child {
+      border-radius: 0 6px 6px 0;
+    }
+
+    .view-controls button[aria-pressed="true"] {
+      border-color: var(--color-accent-dark);
+      background: #2b7fe8;
+      color: #ffffff;
+    }
+
+    .add-task-btn {
+      box-sizing: border-box;
+      min-height: 40px;
+      margin: 0 0 16px;
+      padding: 8px 16px;
+      border: 1px solid var(--color-accent-dark);
+      border-radius: 6px;
+      background: #2b7fe8;
+      color: #ffffff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .project-select-label {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #24486f;
+    }
+
+    .filter-select {
+      box-sizing: border-box;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid #afc1d6;
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--color-text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .users-table-wrap {
+      overflow: auto;
+      background: #fff;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+    }
+
+    .users-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .assign-table-wrap {
+      box-sizing: border-box;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    .assign-table {
+      width: max-content;
+      min-width: 100%;
+      table-layout: auto;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+
+    .assign-table th,
+    .assign-table td {
+      border-bottom: 1px solid var(--color-border);
+      background: #fff;
+    }
+
+    .assign-table .col-project {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      width: 200px;
+      min-width: 200px;
+      max-width: 200px;
+      box-shadow: 6px 0 8px rgba(26, 35, 50, 0.06);
+    }
+
+    .assign-table thead .col-project {
+      z-index: 2;
+    }
+
+    .assign-table .col-user {
+      min-width: 7.5rem;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .users-table th,
+    .users-table td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--color-border);
+      vertical-align: middle;
+    }
+
+    .users-table th {
+      font-size: 13px;
+      color: #5a6a7a;
+    }
+
+    .users-table .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .users-table tbody tr.users-row {
+      cursor: pointer;
+    }
+
+    .users-table tbody tr.users-row:hover {
+      background: #f8fafc;
+    }
+
+    .users-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .users-state {
+      color: #1a2332;
+    }
+
+    .users-state.is-stopped,
+    .users-state.is-closed {
+      color: #6b7280;
+    }
+
+    .users-row-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .users-row-actions button,
+    .users-row-actions a {
+      min-height: 40px;
+      padding: 8px 12px;
+      border: 1px solid #afc1d6;
+      border-radius: 6px;
+      background: #fff;
+      color: #24486f;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      box-sizing: border-box;
+    }
+
+    .assign-check {
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .assign-check input {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .assign-check input:disabled {
+      cursor: not-allowed;
+    }
+
+    .tbl-empty {
+      text-align: center;
+      color: #5a6a7a;
+      padding: 24px 14px;
+    }
+
+    .empty-note {
+      margin: 0;
+      padding: 16px;
+      color: #5a6a7a;
+      background: #ffffff;
+      border: 1px dashed var(--color-border);
+      border-radius: 8px;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    dialog {
+      box-sizing: border-box;
+      width: min(420px, calc(100% - 32px));
+      padding: 24px;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--color-text);
+    }
+
+    dialog::backdrop {
+      background: rgba(26, 35, 50, 0.4);
+    }
+
+    dialog h2 {
+      margin: 0 0 16px;
+      font-size: 18px;
+    }
+
+    dialog form {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    dialog label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #24486f;
+    }
+
+    dialog input,
+    dialog select {
+      box-sizing: border-box;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid #afc1d6;
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--color-text);
+      font: inherit;
+    }
+
+    dialog input[readonly] {
+      background: #f4f6f9;
+      color: #5a6a7a;
+    }
+
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    dialog .add-task-btn {
+      margin: 0;
+    }
+
+    .form-actions button[type="button"] {
+      min-height: 40px;
+      padding: 8px 16px;
+      border: 1px solid #afc1d6;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #24486f;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="mock-tools">
+    <strong>プロジェクト割当モック</strong>
+    <span>本番のルートには載せていません。割当のチェックは表示中の月だけです。月を動かすと所属が変わります。時間は出しません。モックの今日は 2026年8月です。</span>
+    <div>
+      <button type="button" data-view="list" aria-pressed="true">一覧</button>
+      <button type="button" data-view="assignments" aria-pressed="false">プロジェクト割当</button>
+    </div>
+    <label>
+      <input type="checkbox" id="no-projects">
+      進行中 0 件
+    </label>
+    <label>
+      <input type="checkbox" id="few-users">
+      利用者は3人
+    </label>
+  </div>
+
+  <main class="page-shell">
+    <header class="app-bar">
+      <nav class="app-nav" aria-label="画面">
+        <div class="app-nav-tabs">
+          <a href="#dashboard">ダッシュボード</a>
+          <a href="#project">プロジェクト管理</a>
+          <a href="#effort">工数管理</a>
+          <a href="#users" aria-current="page">ユーザー</a>
+        </div>
+        <div class="app-bar-actions">
+          <div class="app-bar-account">
+            <span class="account-name">Alice</span>
+            <a href="#logout">ログアウト</a>
+          </div>
+        </div>
+      </nav>
+    </header>
+    <p class="page-status" id="status" role="status"></p>
+    <div id="body"></div>
+  </main>
+
+  <dialog id="edit-modal" aria-labelledby="edit-title">
+    <h2 id="edit-title">編集</h2>
+    <form id="edit-form">
+      <input type="hidden" id="edit-id">
+      <label>
+        ログイン ID
+        <input type="text" id="edit-login" readonly>
+      </label>
+      <label>
+        表示名
+        <input type="text" id="edit-name" required maxlength="80">
+      </label>
+      <label>
+        状態
+        <select id="edit-active">
+          <option value="true">利用中</option>
+          <option value="false">停止</option>
+        </select>
+      </label>
+      <div class="form-actions">
+        <button type="button" id="edit-cancel">キャンセル</button>
+        <button type="submit" class="add-task-btn">保存する</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    var view = "list";
+    var noProjects = false;
+    var fewUsers = false;
+    var displayYear = 2026;
+    var displayMonth = 8;
+    var users = [
+      { id: "u1", name: "Alice", login: "alice", active: true },
+      { id: "u2", name: "Bob", login: "bob", active: true },
+      { id: "u3", name: "Carol", login: "carol", active: true },
+      { id: "u6", name: "Frank", login: "frank", active: true },
+      { id: "u7", name: "Grace", login: "grace", active: true },
+      { id: "u8", name: "Hank", login: "hank", active: true },
+      { id: "u9", name: "Ivy", login: "ivy", active: true },
+      { id: "u10", name: "Jack", login: "jack", active: true },
+      { id: "u11", name: "Kate", login: "kate", active: true },
+      { id: "u12", name: "Leo", login: "leo", active: true },
+      { id: "u13", name: "Mia", login: "mia", active: true },
+      { id: "u14", name: "Nina", login: "nina", active: true },
+      { id: "u15", name: "Owen", login: "owen", active: true },
+      { id: "u16", name: "Pat", login: "pat", active: true },
+      { id: "u17", name: "Quinn", login: "quinn", active: true },
+      { id: "u18", name: "Rita", login: "rita", active: true },
+      { id: "u19", name: "Sam", login: "sam", active: true },
+      { id: "u20", name: "Tess", login: "tess", active: true },
+      { id: "u21", name: "Uma", login: "uma", active: true },
+      { id: "u22", name: "Vera", login: "vera", active: true },
+      { id: "u4", name: "Dave", login: "dave", active: false },
+      { id: "u5", name: "Eve", login: "eve", active: false }
+    ];
+    var monthHours = {
+      u1: 48,
+      u2: 32,
+      u3: 0,
+      u6: 16,
+      u7: 24,
+      u8: 8,
+      u9: 40,
+      u10: 12,
+      u11: 20,
+      u12: 4,
+      u13: 28,
+      u14: 0,
+      u15: 36,
+      u16: 6,
+      u17: 18,
+      u18: 22,
+      u19: 10,
+      u20: 14,
+      u21: 2,
+      u22: 26,
+      u4: 8,
+      u5: 0
+    };
+    var projects = [
+      { id: "p1", name: "サイト公開", closed: false },
+      { id: "p2", name: "社内ポータル改修", closed: false },
+      { id: "p3", name: "採用サイト", closed: false },
+      { id: "p4", name: "店舗予約", closed: false },
+      { id: "p5", name: "問い合わせフォーム", closed: false },
+      { id: "p6", name: "社内Wiki", closed: true },
+      { id: "p7", name: "展示会サイト", closed: true },
+      { id: "p8", name: "2025年度リニューアル", closed: true }
+    ];
+    var assignments = [
+      { project_id: "p1", user_id: "u1", month: "2026-08" },
+      { project_id: "p1", user_id: "u2", month: "2026-08" },
+      { project_id: "p2", user_id: "u1", month: "2026-08" },
+      { project_id: "p3", user_id: "u3", month: "2026-08" },
+      { project_id: "p1", user_id: "u3", month: "2026-09" },
+      { project_id: "p2", user_id: "u2", month: "2026-07" },
+      { project_id: "p6", user_id: "u4", month: "2026-08" },
+      { project_id: "p7", user_id: "u2", month: "2026-08" }
+    ];
+
+    function sameId(a, b) {
+      return String(a) === String(b);
+    }
+
+    function monthKey(year, month) {
+      var y = year == null ? displayYear : year;
+      var m = month == null ? displayMonth : month;
+      return y + "-" + String(m).padStart(2, "0");
+    }
+
+    function shiftMonth(delta) {
+      displayMonth += delta;
+      if (displayMonth < 1) {
+        displayMonth = 12;
+        displayYear -= 1;
+      } else if (displayMonth > 12) {
+        displayMonth = 1;
+        displayYear += 1;
+      }
+    }
+
+    function goThisMonth() {
+      displayYear = 2026;
+      displayMonth = 8;
+    }
+
+    function isAssigned(projectId, userId, month) {
+      var key = month || monthKey();
+      return assignments.some(function (row) {
+        return sameId(row.project_id, projectId) && sameId(row.user_id, userId) && row.month === key;
+      });
+    }
+
+    function visibleUsers() {
+      var active = users.filter(function (user) {
+        return user.active;
+      });
+      if (fewUsers) {
+        return active.slice(0, 3);
+      }
+      return active;
+    }
+
+    function filteredProjects() {
+      if (noProjects) {
+        return [];
+      }
+      return projects.filter(function (project) {
+        return !project.closed;
+      });
+    }
+
+    function userColumns() {
+      return visibleUsers();
+    }
+
+    function formatHours(userId) {
+      var hours = monthHours[userId];
+      if (hours == null) {
+        hours = 0;
+      }
+      return String(hours) + " H";
+    }
+
+    function setStatus(message) {
+      document.getElementById("status").textContent = message || "";
+    }
+
+    function viewControlsHtml() {
+      var monthNav = "";
+      if (view === "assignments") {
+        monthNav =
+          '<div class="cal-nav">' +
+            '<button type="button" class="cal-nav-btn" data-month="prev" aria-label="前月">‹</button>' +
+            '<div class="cal-title">' +
+              "<span>" + displayYear + "</span>年 " +
+              "<span>" + displayMonth + "</span>月" +
+            "</div>" +
+            '<button type="button" class="cal-nav-btn" data-month="next" aria-label="次月">›</button>' +
+          "</div>" +
+          '<button type="button" class="today-btn" data-month="this">今月</button>';
+      }
+      return (
+        '<div class="toolbar">' +
+          '<div class="toolbar-view">' +
+            '<div class="view-controls" aria-label="画面を切り替える">' +
+              '<button type="button" data-view="list" aria-pressed="' + String(view === "list") + '">一覧</button>' +
+              '<button type="button" data-view="assignments" aria-pressed="' + String(view === "assignments") + '">プロジェクト割当</button>' +
+            "</div>" +
+            monthNav +
+          "</div>" +
+        "</div>"
+      );
+    }
+
+    function listBody() {
+      var rows = users.map(function (user) {
+        var state = user.active ? "利用中" : "停止";
+        var stateClass = user.active ? "users-state" : "users-state is-stopped";
+        return (
+          '<tr class="users-row" data-effort="1" tabindex="0" aria-label="' +
+            user.name +
+            ' の工数を開く">' +
+            "<td>" + user.name + "</td>" +
+            "<td>" + user.login + "</td>" +
+            '<td><span class="' + stateClass + '">' + state + "</span></td>" +
+            '<td class="num">' + formatHours(user.id) + "</td>" +
+            '<td><div class="users-row-actions">' +
+              '<button type="button" data-edit="' + user.id + '">編集</button>' +
+            "</div></td>" +
+          "</tr>"
+        );
+      }).join("");
+      return (
+        viewControlsHtml() +
+        '<button type="button" class="add-task-btn" data-dummy="add">ユーザーを追加</button>' +
+        '<section class="section" aria-labelledby="users-heading">' +
+          '<h2 id="users-heading" class="visually-hidden">ユーザー一覧</h2>' +
+          '<div class="users-table-wrap">' +
+            '<table class="users-table">' +
+              "<thead><tr>" +
+                "<th>表示名</th><th>ログイン ID</th><th>状態</th><th class=\"num\">当月工数</th><th>操作</th>" +
+              "</tr></thead>" +
+              "<tbody>" + rows + "</tbody>" +
+            "</table>" +
+          "</div>" +
+        "</section>"
+      );
+    }
+
+    function assignBody() {
+      var cols = userColumns();
+      var rows = filteredProjects();
+      var head = cols.map(function (user) {
+        return "<th scope=\"col\" class=\"col-user\">" + user.name + "</th>";
+      }).join("");
+      var body;
+      if (!rows.length) {
+        return (
+          viewControlsHtml() +
+          '<h2 class="visually-hidden">プロジェクト割当</h2>' +
+          '<p class="empty-note">進行中のプロジェクトがありません。</p>'
+        );
+      }
+      body = rows.map(function (project) {
+        var checks = cols.map(function (user) {
+          var checked = isAssigned(project.id, user.id) ? " checked" : "";
+          return (
+            '<td class="assign-check col-user">' +
+              '<input type="checkbox"' + checked +
+                ' data-project-id="' + project.id + '"' +
+                ' data-user-id="' + user.id + '"' +
+                ' aria-label="' + user.name + " を " + project.name + ' に割り当て">' +
+            "</td>"
+          );
+        }).join("");
+        return (
+          "<tr>" +
+            '<td class="col-project">' + project.name + "</td>" +
+            checks +
+          "</tr>"
+        );
+      }).join("");
+      return (
+        viewControlsHtml() +
+        '<h2 class="visually-hidden">プロジェクト割当</h2>' +
+        '<div class="users-table-wrap assign-table-wrap">' +
+          '<table class="users-table assign-table">' +
+            "<thead><tr>" +
+              "<th scope=\"col\" class=\"col-project\">案件</th>" +
+              head +
+            "</tr></thead>" +
+            "<tbody>" + body + "</tbody>" +
+          "</table>" +
+        "</div>"
+      );
+    }
+
+    function render(message) {
+      setStatus(message);
+      document.getElementById("body").innerHTML = view === "list" ? listBody() : assignBody();
+      document.querySelectorAll(".mock-tools [data-view]").forEach(function (button) {
+        button.setAttribute("aria-pressed", String(button.dataset.view === view));
+      });
+    }
+
+    function setAssignment(projectId, userId, assigned) {
+      var user = users.find(function (item) {
+        return sameId(item.id, userId);
+      });
+      if (!user || !user.active) {
+        return "停止中の人には割り当てられません。";
+      }
+      var project = projects.find(function (item) {
+        return sameId(item.id, projectId);
+      });
+      if (!project || project.closed) {
+        return "完了した案件には割り当てられません。";
+      }
+      var key = monthKey();
+      var exists = isAssigned(projectId, userId, key);
+      if (assigned && !exists) {
+        assignments.push({ project_id: projectId, user_id: userId, month: key });
+        return "割り当てました。";
+      }
+      if (!assigned && exists) {
+        assignments = assignments.filter(function (row) {
+          return !(sameId(row.project_id, projectId) && sameId(row.user_id, userId) && row.month === key);
+        });
+        return "外しました。";
+      }
+      return "";
+    }
+
+    document.querySelector(".mock-tools").addEventListener("click", function (event) {
+      var button = event.target.closest("[data-view]");
+      if (!button) {
+        return;
+      }
+      view = button.dataset.view;
+      render();
+    });
+
+    document.getElementById("no-projects").addEventListener("change", function (event) {
+      noProjects = event.target.checked;
+      if (noProjects) {
+        view = "assignments";
+      }
+      render();
+    });
+
+    document.getElementById("few-users").addEventListener("change", function (event) {
+      fewUsers = event.target.checked;
+      view = "assignments";
+      render();
+    });
+
+    document.getElementById("body").addEventListener("click", function (event) {
+      var viewBtn = event.target.closest("[data-view]");
+      if (viewBtn) {
+        view = viewBtn.dataset.view;
+        render();
+        return;
+      }
+      var monthBtn = event.target.closest("[data-month]");
+      if (monthBtn) {
+        var dir = monthBtn.getAttribute("data-month");
+        if (dir === "prev") {
+          shiftMonth(-1);
+        } else if (dir === "next") {
+          shiftMonth(1);
+        } else {
+          goThisMonth();
+        }
+        view = "assignments";
+        render();
+        return;
+      }
+      var dummy = event.target.closest("[data-dummy]");
+      if (dummy) {
+        render("本番では追加モーダルが開きます。所属はプロジェクト割当のチェックで付けます。");
+        return;
+      }
+      var editBtn = event.target.closest("[data-edit]");
+      if (editBtn) {
+        openEditModal(editBtn.getAttribute("data-edit"));
+        return;
+      }
+      var row = event.target.closest("tr[data-effort]");
+      if (row) {
+        render("本番ではその人の工数管理へ行きます。");
+      }
+    });
+
+    document.getElementById("body").addEventListener("change", function (event) {
+      var box = event.target.closest("input[type=checkbox][data-project-id]");
+      if (!box || box.disabled) {
+        return;
+      }
+      var message = setAssignment(box.getAttribute("data-project-id"), box.getAttribute("data-user-id"), box.checked);
+      render(message);
+    });
+
+    function openEditModal(userId) {
+      var user = users.find(function (item) {
+        return sameId(item.id, userId);
+      });
+      if (!user) {
+        return;
+      }
+      document.getElementById("edit-id").value = user.id;
+      document.getElementById("edit-login").value = user.login;
+      document.getElementById("edit-name").value = user.name;
+      document.getElementById("edit-active").value = user.active ? "true" : "false";
+      document.getElementById("edit-modal").showModal();
+      document.getElementById("edit-name").focus();
+    }
+
+    document.getElementById("edit-cancel").addEventListener("click", function () {
+      document.getElementById("edit-modal").close();
+    });
+
+    document.getElementById("edit-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var userId = document.getElementById("edit-id").value;
+      var user = users.find(function (item) {
+        return sameId(item.id, userId);
+      });
+      if (!user) {
+        return;
+      }
+      var nextActive = document.getElementById("edit-active").value === "true";
+      var activeCount = users.filter(function (item) {
+        return item.active;
+      }).length;
+      if (user.active && !nextActive && activeCount <= 1) {
+        document.getElementById("edit-modal").close();
+        render("最後の人は停止できません。");
+        return;
+      }
+      user.name = document.getElementById("edit-name").value;
+      user.active = nextActive;
+      document.getElementById("edit-modal").close();
+      render("保存しました。");
+    });
+
+    render();
+  </script>
+</body>
+</html>

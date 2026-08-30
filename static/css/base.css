@@ -38,6 +38,7 @@ html {
   --color-holiday-bg: #fce7f3;
   --page-gutter: 32px;
   --timeline-width: 300px;
+  --person-alloc-width: 360px;
 }
 
 .page-shell {
@@ -50,40 +51,60 @@ html {
   margin-bottom: 8px;
 }
 
-.breadcrumb {
+.app-nav {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
   margin: 0;
-  min-height: 40px;
+  min-height: 48px;
+  padding-top: 6px;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.breadcrumb-path {
+.app-nav-tabs {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
+  align-items: flex-end;
+  gap: 4px;
   min-width: 0;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.25;
 }
 
-.breadcrumb a {
-  color: var(--color-accent);
+.app-nav-tabs a {
+  position: relative;
+  z-index: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin-bottom: -1px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  color: var(--color-muted);
+  font-size: 16px;
+  font-weight: 700;
   text-decoration: none;
 }
 
-.breadcrumb a:hover,
-.breadcrumb a:focus-visible {
-  text-decoration: underline;
+.app-nav-tabs a:hover,
+.app-nav-tabs a:focus-visible {
+  color: var(--color-text);
+  background: #ffffff;
 }
 
-.breadcrumb-sep {
-  color: var(--color-muted);
-  font-weight: 400;
+.app-nav-tabs a[aria-current="page"] {
+  z-index: 1;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border-color: var(--color-border);
+  transform: translateY(-3px);
+  padding-bottom: 11px;
+}
+
+.app-nav-tabs a[aria-disabled="true"] {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 .app-bar-actions {
@@ -92,6 +113,7 @@ html {
   align-items: center;
   gap: 16px;
   flex-shrink: 0;
+  padding-bottom: 4px;
 }
 
 .app-bar-actions a {
@@ -103,9 +125,16 @@ html {
   text-decoration: none;
 }
 
-.app-bar-actions a:hover,
-.app-bar-actions a:focus-visible {
-  text-decoration: underline;
+.app-bar-account {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.app-bar-account .account-name {
+  color: var(--color-text);
+  font-weight: 700;
 }
 
 .page-status {
@@ -232,11 +261,13 @@ h2 {
 
 .project-bar button,
 .project-menu-panel button,
+.gutter-insert-menu button,
 .view-controls button,
 .form-actions button,
 .task-row-actions button,
 .today-btn,
 .timeline-toggle,
+.person-alloc-toggle,
 .add-task-btn,
 #undo-btn {
   box-sizing: border-box;

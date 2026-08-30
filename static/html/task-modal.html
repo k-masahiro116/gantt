@@ -10,6 +10,45 @@
         <input type="text" id="task-name" name="name" required maxlength="80">
       </label>
       <label>
+        担当
+        <input type="text" id="task-assignee" name="assignee" maxlength="80" autocomplete="off">
+      </label>
+      <fieldset class="task-color-field">
+        <legend>色</legend>
+        <div class="task-color-swatches" role="radiogroup" aria-label="バーの色">
+          <label class="task-color-option">
+            <input type="radio" name="task_color" value="" checked>
+            <span class="task-color-dot" style="background:#2b7fe8" aria-hidden="true"></span>
+            青
+          </label>
+          <label class="task-color-option">
+            <input type="radio" name="task_color" value="teal">
+            <span class="task-color-dot" style="background:#14b8a6" aria-hidden="true"></span>
+            青緑
+          </label>
+          <label class="task-color-option">
+            <input type="radio" name="task_color" value="green">
+            <span class="task-color-dot" style="background:#22c55e" aria-hidden="true"></span>
+            緑
+          </label>
+          <label class="task-color-option">
+            <input type="radio" name="task_color" value="purple">
+            <span class="task-color-dot" style="background:#8b5cf6" aria-hidden="true"></span>
+            紫
+          </label>
+          <label class="task-color-option">
+            <input type="radio" name="task_color" value="slate">
+            <span class="task-color-dot" style="background:#64748b" aria-hidden="true"></span>
+            灰
+          </label>
+          <label class="task-color-option">
+            <input type="radio" name="task_color" value="pink">
+            <span class="task-color-dot" style="background:#ec4899" aria-hidden="true"></span>
+            桃
+          </label>
+        </div>
+      </fieldset>
+      <label>
         開始日
         <input type="date" id="task-start" name="start" required>
       </label>

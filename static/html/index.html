@@ -3,25 +3,32 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>日程管理</title>
+  <title>ダッシュボード</title>
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <link rel="stylesheet" href="/static/css/base.css">
   <link rel="stylesheet" href="/static/css/workspace.css">
   <link rel="stylesheet" href="/static/css/gantt.css">
   <link rel="stylesheet" href="/static/css/calendar.css">
   <link rel="stylesheet" href="/static/css/tasks.css">
   <link rel="stylesheet" href="/static/css/timeline.css">
+  <link rel="stylesheet" href="/static/css/person-alloc.css">
+  <link rel="stylesheet" href="/static/css/project-hours.css">
   <link rel="stylesheet" href="/static/css/dashboard.css">
   <link rel="stylesheet" href="/static/css/effort.css">
+  <link rel="stylesheet" href="/static/css/users.css">
+  <link rel="stylesheet" href="/static/css/projects.css">
   <link rel="stylesheet" href="/static/css/modal.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@1.2.2/dist/frappe-gantt.css">
+  <link rel="stylesheet" href="/static/vendor/frappe-gantt/frappe-gantt.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/frappe-gantt@1.2.2/dist/frappe-gantt.umd.js"></script>
+  <script src="/static/vendor/frappe-gantt/frappe-gantt.umd.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/l10n/ja.min.js"></script>
 </head>
 <body>
   {% include "dashboard.html" %}
   {% include "effort.html" %}
+  {% include "users.html" %}
+  {% include "projects.html" %}
   {% include "workspace.html" %}
   {% include "calendar-dialog.html" %}
   {% include "project-modal.html" %}
@@ -41,9 +48,13 @@
   <script src="/static/js/gantt.js"></script>
   <script src="/static/js/calendar.js"></script>
   <script src="/static/js/timeline.js"></script>
+  <script src="/static/js/person-alloc.js"></script>
+  <script src="/static/js/project-hours.js"></script>
   <script src="/static/js/dashboard.js"></script>
   <script src="/static/js/workspace.js"></script>
   <script src="/static/js/effort.js"></script>
+  <script src="/static/js/users.js"></script>
+  <script src="/static/js/project-list.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>

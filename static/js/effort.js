@@ -5,7 +5,14 @@ var effortTasks = [];
 var effortDaysOff = [];
 var effortRows = [];
 var effortPins = [];
+var effortProjectPlans = [];
+var effortUserPlans = [];
+var effortAssignments = [];
 var effortHolidays = {};
+var effortUsers = [];
+var currentUserId = "";
+var effortSubjectId = "";
+var effortSubjectMissing = false;
 var effortYear = null;
 var effortMonth = null;
 var effortStatusTimer = null;
@@ -42,13 +49,13 @@ function formatHours(value) {
   return String(Number(value));
 }
 
-function effortSubtotalRow(plan, hours, hasPlan) {
+function effortSubtotalRow(plan, hours, hasPlan, labelText) {
   var tr = document.createElement("tr");
   tr.className = "effort-subtotal";
   var label = document.createElement("th");
   label.colSpan = 3;
   label.scope = "row";
-  label.textContent = "小計";
+  label.textContent = labelText || "小計";
   var planTd = document.createElement("td");
   planTd.className = "num task-plan";
   planTd.textContent = hasPlan ? formatHours(plan) : "未設定";
@@ -82,6 +89,88 @@ function effortToday() {
 
 function effortMonthKey(year, month) {
   return year + "-" + String(month).padStart(2, "0");
+}
+
+function findUserPlanHours(userId, projectId, year, month) {
+  var key = effortMonthKey(year, month);
+  var row = effortUserPlans.find(function (item) {
+    return item.user_id === userId && item.project_id === projectId && item.month === key;
+  });
+  return row ? row.hours : null;
+}
+
+function effortMonthHoursForUser(userId, year, month) {
+  var range = effortMonthRange(year, month);
+  var total = 0;
+  effortRows.forEach(function (row) {
+    if ((row.user_id || "") !== userId) {
+      return;
+    }
+    if (row.date < range.from || row.date > range.to) {
+      return;
+    }
+    total += Number(row.hours) || 0;
+  });
+  return total;
+}
+
+function effortUserPlanRows() {
+  return effortUsers.slice().sort(function (a, b) {
+    var aStopped = a.active === false;
+    var bStopped = b.active === false;
+    if (aStopped !== bStopped) {
+      return aStopped ? 1 : -1;
+    }
+    return String(a.name || "").localeCompare(String(b.name || ""), "ja");
+  });
+}
+
+function findProjectPlanHours(projectId, year, month) {
+  var key = effortMonthKey(year, month);
+  var row = effortProjectPlans.find(function (item) {
+    return item.project_id === projectId && item.month === key;
+  });
+  return row ? row.hours : null;
+}
+
+function effortMonthHoursForProject(projectId, year, month, userId) {
+  var range = effortMonthRange(year, month);
+  var total = 0;
+  effortRows.forEach(function (row) {
+    if (userId && (row.user_id || "") !== userId) {
+      return;
+    }
+    if (row.date < range.from || row.date > range.to) {
+      return;
+    }
+    var task = effortTasks.find(function (item) {
+      return item.id === row.task_id;
+    });
+    if (!task || task.project_id !== projectId) {
+      return;
+    }
+    total += Number(row.hours) || 0;
+  });
+  return total;
+}
+
+function effortSubjectAssignedToProject(projectId, year, month) {
+  var key = effortMonthKey(year, month);
+  var userId = effortSubjectId;
+  if (!userId) {
+    return false;
+  }
+  return effortAssignments.some(function (row) {
+    return row.project_id === projectId && row.user_id === userId && row.month === key;
+  });
+}
+
+function effortPlanProjectRows() {
+  return effortProjects.filter(function (project) {
+    return effortSubjectAssignedToProject(project.id, effortYear, effortMonth);
+  }).map(function (project) {
+    return { id: project.id, name: project.name };
+  }).concat([{ id: EFFORT_ROUTINE_ID, name: "定型" }]);
 }
 
 function effortMonthRange(year, month) {
@@ -201,18 +290,19 @@ function effortWorkdayCount(year, month) {
   return count;
 }
 
-function isEffortPinned(taskId, year, month) {
-  var key = effortMonthKey(year, month);
-  return effortPins.some(function (pin) {
-    return pin.month === key && pin.task_id === taskId;
-  });
+function effortPinUserId() {
+  return effortSubjectId || currentUserId || "";
 }
 
-function taskOverlaps(task, from, to) {
-  if (!task || task.is_routine || !task.start || !task.end) {
-    return false;
-  }
-  return task.start <= to && task.end >= from;
+function isEffortPinned(taskId, year, month) {
+  var key = effortMonthKey(year, month);
+  var userId = effortPinUserId();
+  return effortPins.some(function (pin) {
+    if (pin.month !== key || pin.task_id !== taskId) {
+      return false;
+    }
+    return !userId || (pin.user_id || "") === userId;
+  });
 }
 
 function effortVisibleTasks(range) {
@@ -220,10 +310,10 @@ function effortVisibleTasks(range) {
     if (isEffortPinned(task.id, effortYear, effortMonth)) {
       return true;
     }
-    if (taskOverlaps(task, range.from, range.to)) {
-      return true;
-    }
     return effortRows.some(function (row) {
+      if ((row.user_id || "") !== effortSubjectId) {
+        return false;
+      }
       return row.task_id === task.id && row.date >= range.from && row.date <= range.to &&
         (row.hours || row.planned);
     });
@@ -246,9 +336,13 @@ function effortUnassignedTasks() {
 
 function effortPinnedTasks(year, month) {
   var key = effortMonthKey(year, month);
+  var userId = effortPinUserId();
   return effortTasks.filter(function (task) {
     return effortPins.some(function (pin) {
-      return pin.month === key && pin.task_id === task.id;
+      if (pin.month !== key || pin.task_id !== task.id) {
+        return false;
+      }
+      return !userId || (pin.user_id || "") === userId;
     });
   });
 }
@@ -265,6 +359,9 @@ function effortAssignedProjects(year, month) {
   });
   effortRows.forEach(function (row) {
     if (row.date < range.from || row.date > range.to || !row.hours) {
+      return;
+    }
+    if (effortSubjectId && (row.user_id || "") !== effortSubjectId) {
       return;
     }
     if (!isEffortPinned(row.task_id, year, month)) {
@@ -298,13 +395,77 @@ function effortAssignedProjects(year, month) {
 }
 
 function effortAssignedProjectCount(year, month) {
-  return effortAssignedProjects(year, month).length;
+  return effortProjects.filter(function (project) {
+    return effortSubjectAssignedToProject(project.id, year, month);
+  }).length;
 }
 
 function findEffortEntry(dateStr, taskId) {
   return effortRows.find(function (row) {
-    return row.date === dateStr && row.task_id === taskId;
+    if (row.date !== dateStr || row.task_id !== taskId) {
+      return false;
+    }
+    if (!effortSubjectId) {
+      return true;
+    }
+    return row.user_id === effortSubjectId;
   });
+}
+
+function effortIsOwnBoard() {
+  return Boolean(effortSubjectId && effortSubjectId === currentUserId);
+}
+
+function resolveEffortSubject() {
+  var requested = parseRoute().userId || "";
+  effortSubjectMissing = false;
+  if (requested) {
+    var found = effortUsers.some(function (user) {
+      return user.id === requested;
+    });
+    if (found) {
+      effortSubjectId = requested;
+      return;
+    }
+    effortSubjectMissing = true;
+    var path = window.location.pathname.replace(/\/+$/, "") || "/";
+    if (path !== "/effort") {
+      history.replaceState({}, "", "/effort");
+    }
+  }
+  effortSubjectId = currentUserId;
+}
+
+function fillEffortUserSelect() {
+  var select = document.getElementById("effort-user-select");
+  if (!select) {
+    return;
+  }
+  select.innerHTML = "";
+  effortUserPlanRows().forEach(function (user) {
+    var option = document.createElement("option");
+    option.value = user.id;
+    option.textContent = user.active === false ? user.name + "（停止）" : user.name;
+    select.appendChild(option);
+  });
+  if (effortSubjectId) {
+    select.value = effortSubjectId;
+  }
+}
+
+function updateEffortDocumentTitle() {
+  var name = effortUserName(effortSubjectId);
+  document.title = name && name !== "—" ? name + " — 工数管理" : "工数管理";
+}
+
+function effortUserName(userId) {
+  if (!userId) {
+    return "—";
+  }
+  var user = effortUsers.find(function (item) {
+    return item.id === userId;
+  });
+  return user ? user.name : userId;
 }
 
 function parseEffortHours(value) {
@@ -312,16 +473,21 @@ function parseEffortHours(value) {
     return null;
   }
   var hours = Number(value);
-  if (!(hours >= 0 && hours <= 24) || hours * 2 !== Math.round(hours * 2)) {
+  if (!(hours >= 0 && hours <= 24) || hours * 4 !== Math.round(hours * 4)) {
     return false;
   }
   return hours;
 }
 
-function effortCalendarKind() {
-  return document.getElementById("effort-board").getAttribute("data-effort-view") === "planned"
-    ? "planned"
-    : "hours";
+function parseProjectPlanHours(value) {
+  if (value === "" || value == null) {
+    return null;
+  }
+  var hours = Number(value);
+  if (!(hours >= 0 && hours <= 10000) || hours * 4 !== Math.round(hours * 4)) {
+    return false;
+  }
+  return hours;
 }
 
 function effortRealTaskCount() {
@@ -332,6 +498,11 @@ function applyEffortBoard(data) {
   effortHolidays = data.holidays && typeof data.holidays === "object" ? data.holidays : {};
   effortRows = Array.isArray(data.effort) ? data.effort : [];
   effortPins = Array.isArray(data.effort_pins) ? data.effort_pins : [];
+  effortProjectPlans = Array.isArray(data.effort_project_plans) ? data.effort_project_plans : [];
+  effortUserPlans = Array.isArray(data.effort_user_plans) ? data.effort_user_plans : [];
+  effortAssignments = Array.isArray(data.project_assignments) ? data.project_assignments : [];
+  effortUsers = Array.isArray(data.users) ? data.users : [];
+  currentUserId = data.me && data.me.id ? data.me.id : "";
   effortProjects = Array.isArray(data.projects) ? data.projects : [];
   effortTasks = [];
   effortDaysOff = [];
@@ -370,7 +541,9 @@ function loadEffort(message) {
   return api("/api/effort").then(function (data) {
     applyEffortBoard(data);
     renderEffort();
-    if (message) {
+    if (effortSubjectMissing) {
+      setEffortStatus("ユーザーが見つかりません。", "error");
+    } else if (message) {
       setEffortStatus(message);
     } else {
       setEffortStatus("");
@@ -406,13 +579,31 @@ function upsertEffort(body, message, scroller) {
   });
 }
 
+function upsertProjectPlan(projectId, hours, message) {
+  var body = {
+    project_id: projectId,
+    month: effortMonthKey(effortYear, effortMonth),
+    hours: hours
+  };
+  return api("/api/effort-project-plans", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  }).then(function () {
+    return refreshEffort(message || "保存しました。");
+  }).catch(function (error) {
+    console.error(error);
+    setEffortStatus("保存に失敗しました: " + error.message, "error");
+  });
+}
+
 function fillEffortProjectSelect() {
   var select = document.getElementById("effort-add-project");
   select.innerHTML = "";
   effortProjects.forEach(function (project) {
     var option = document.createElement("option");
     option.value = project.id;
-    option.textContent = project.name;
+    option.textContent = project.closed ? project.name + "（完了）" : project.name;
     select.appendChild(option);
   });
 }
@@ -720,83 +911,359 @@ function updateEffortEmptyState() {
   document.getElementById("page-effort").setAttribute("data-effort-empty", "false");
 }
 
-function getEffortDayEvents(dateStr) {
-  var field = effortCalendarKind();
-  return effortRows.filter(function (row) {
-    return row.date === dateStr && row[field];
-  }).map(function (row) {
-    var task = effortTasks.find(function (item) {
-      return item.id === row.task_id;
-    });
-    return {
-      title: (task ? task.name : row.task_id) + " " + formatHours(row[field]) + "時間",
-      status: task && task.is_routine ? "定型" : (task ? taskStatusLabel(task) : "未着手"),
-      overdue: field === "hours" && task && !task.is_routine ? isOverdue(task) : false,
-      planned: field === "planned"
-    };
-  });
-}
-
-function appendEffortEvents(parent, dayEvents, className, moreClassName) {
-  var shown = Math.min(dayEvents.length, 2);
-  for (var i = 0; i < shown; i += 1) {
-    var eventEl = document.createElement("div");
-    eventEl.className = className;
-    eventEl.setAttribute("data-status", dayEvents[i].status);
-    if (dayEvents[i].planned) {
-      eventEl.classList.add(className + "--planned");
-    }
-    if (dayEvents[i].overdue) {
-      eventEl.classList.add("is-overdue");
-    }
-    eventEl.textContent = dayEvents[i].title;
-    parent.appendChild(eventEl);
-  }
-  if (dayEvents.length > 2) {
-    var moreEl = document.createElement("div");
-    moreEl.className = moreClassName;
-    moreEl.textContent = "… 他" + (dayEvents.length - 2) + "件";
-    parent.appendChild(moreEl);
-  }
-}
-
-function setEffortPanel(panel, daysView, selectedBtn) {
+function setEffortPanel(panel, selectedBtn) {
   document.getElementById("page-effort").setAttribute("data-effort-panel", panel);
   document.querySelectorAll("#page-effort button.summary-item").forEach(function (btn) {
     btn.setAttribute("aria-pressed", btn === selectedBtn ? "true" : "false");
   });
-  if (panel === "days" && daysView) {
-    setEffortView(daysView);
+}
+
+function effortAssignedCountForProject(projectId, year, month) {
+  return effortPinnedTasks(year, month).filter(function (task) {
+    return task.project_id === projectId;
+  }).length;
+}
+
+function renderEffortProjectPlans(capacity) {
+  var host = document.getElementById("effort-project-plans");
+  if (!host) {
+    return;
+  }
+  host.innerHTML = "";
+  var wrap = document.createElement("div");
+  wrap.className = "effort-task-table-wrap";
+  var table = document.createElement("table");
+  table.className = "effort-task-table";
+  table.setAttribute("aria-labelledby", "effort-assigned-heading");
+  var thead = document.createElement("thead");
+  thead.innerHTML =
+    "<tr>" +
+    '<th class="col-project">案件</th>' +
+    '<th class="num col-assign">割り当て</th>' +
+    '<th class="num">計画</th><th class="num">実績</th><th class="num">差</th>' +
+    "</tr>";
+  table.appendChild(thead);
+  var tbody = document.createElement("tbody");
+  var assignTotal = 0;
+  var planTotal = 0;
+  var hourTotal = 0;
+  var anyPlan = false;
+  effortPlanProjectRows().forEach(function (project) {
+    var assigned = effortAssignedCountForProject(project.id, effortYear, effortMonth);
+    var planned = findProjectPlanHours(project.id, effortYear, effortMonth);
+    var hours = effortMonthHoursForProject(project.id, effortYear, effortMonth, effortSubjectId);
+    var hasPlan = planned != null;
+    assignTotal += assigned;
+    if (hasPlan) {
+      planTotal += planned;
+      anyPlan = true;
+    }
+    hourTotal += hours;
+    var tr = document.createElement("tr");
+    var nameTd = document.createElement("td");
+    nameTd.className = "col-project";
+    if (project.id === EFFORT_ROUTINE_ID) {
+      nameTd.textContent = project.name;
+    } else {
+      var nameWrap = document.createElement("div");
+      nameWrap.className = "effort-project-open";
+      var nameText = document.createElement("span");
+      nameText.textContent = project.name;
+      var openLink = document.createElement("a");
+      openLink.href = projectPath(project.id);
+      openLink.className = "open-label";
+      openLink.setAttribute("data-nav", "");
+      openLink.textContent = "開く";
+      openLink.setAttribute("aria-label", project.name + " を開く");
+      nameWrap.appendChild(nameText);
+      nameWrap.appendChild(openLink);
+      nameTd.appendChild(nameWrap);
+    }
+    var assignTd = document.createElement("td");
+    assignTd.className = "num col-assign";
+    assignTd.textContent = assigned ? assigned + " 件" : "なし";
+    var planTd = document.createElement("td");
+    planTd.className = "num task-plan";
+    var input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "decimal";
+    input.autocomplete = "off";
+    input.placeholder = "未設定";
+    input.setAttribute("aria-label", project.name + " の今月の計画");
+    if (hasPlan) {
+      input.value = String(planned);
+    }
+    input.addEventListener("change", function () {
+      var parsed = parseProjectPlanHours(input.value);
+      if (parsed === false) {
+        setEffortStatus("時間は 0 から 10000 の 0.25 刻みで入力してください。", "error");
+        input.value = hasPlan ? String(planned) : "";
+        return;
+      }
+      upsertProjectPlan(project.id, parsed, "保存しました。");
+    });
+    planTd.appendChild(input);
+    var hourTd = document.createElement("td");
+    hourTd.className = "num task-actual";
+    hourTd.textContent = formatHours(hours);
+    var deltaTd = document.createElement("td");
+    deltaTd.className = "num";
+    deltaTd.textContent = formatDelta(hours, planned || 0, hasPlan);
+    tr.appendChild(nameTd);
+    tr.appendChild(assignTd);
+    tr.appendChild(planTd);
+    tr.appendChild(hourTd);
+    tr.appendChild(deltaTd);
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  var tfoot = document.createElement("tfoot");
+  tfoot.innerHTML =
+    "<tr>" +
+    "<th>合計</th>" +
+    '<td class="num col-assign">' + assignTotal + " 件</td>" +
+    '<td class="num task-plan">' + (anyPlan ? formatHours(planTotal) : "未設定") + "</td>" +
+    '<td class="num task-actual">' + formatHours(hourTotal) + "</td>" +
+    '<td class="num">' + formatDelta(hourTotal, planTotal, anyPlan) + "</td>" +
+    "</tr>" +
+    "<tr>" +
+    "<th>目安</th>" +
+    '<td class="num" colspan="4">' + formatHours(capacity) + " H</td>" +
+    "</tr>";
+  table.appendChild(tfoot);
+  wrap.appendChild(table);
+  host.appendChild(wrap);
+}
+
+function paintRoutineNameCell(cell, task) {
+  cell.classList.add("tbl-cell-editable");
+  cell.setAttribute("data-routine-id", task.id);
+  cell.title = "クリックして名前を直す";
+  cell.setAttribute("aria-label", task.name + "の名前を直す");
+  if (!cell.classList.contains("is-editing")) {
+    cell.textContent = task.name;
   }
 }
 
-function setEffortView(view) {
-  document.getElementById("page-effort").setAttribute("data-effort-view", view);
-  document.getElementById("effort-board").setAttribute("data-effort-view", view);
-  document.getElementById("effort-view-planned").setAttribute("aria-pressed", view === "planned" ? "true" : "false");
-  document.getElementById("effort-view-actual").setAttribute("aria-pressed", view === "actual" ? "true" : "false");
-  document.getElementById("effort-view-plan").setAttribute("aria-pressed", view === "plan" ? "true" : "false");
-  if (view !== "plan") {
-    renderEffortCalendarGrid(effortYear, effortMonth);
-    renderEffortCalendarList(effortYear, effortMonth);
+function visibleRoutineNameCells() {
+  return Array.prototype.filter.call(
+    document.querySelectorAll("#page-effort [data-routine-id].tbl-cell-editable"),
+    function (cell) {
+      return cell.offsetParent !== null;
+    }
+  );
+}
+
+function applyRoutineName(routineId, name) {
+  effortTasks.forEach(function (task) {
+    if (task.is_routine && task.id === routineId) {
+      task.name = name;
+    }
+  });
+  Array.prototype.forEach.call(
+    document.querySelectorAll("#page-effort [data-routine-id].tbl-cell-editable"),
+    function (cell) {
+      if (cell.getAttribute("data-routine-id") !== routineId || cell.classList.contains("is-editing")) {
+        return;
+      }
+      cell.textContent = name;
+      cell.setAttribute("aria-label", name + "の名前を直す");
+    }
+  );
+}
+
+function saveRoutineName(routineId, name) {
+  return api("/api/effort-routines/" + encodeURIComponent(routineId), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: name })
+  }).then(function (item) {
+    applyRoutineName(routineId, item.name);
+    return item;
+  });
+}
+
+function makeRoutineNameEditable(cell) {
+  if (cell.classList.contains("is-editing")) {
+    return;
   }
+  var routineId = cell.getAttribute("data-routine-id") || "";
+  var task = effortTasks.find(function (item) {
+    return item.is_routine && item.id === routineId;
+  });
+  if (!task) {
+    return;
+  }
+  var current = task.name;
+  cell.classList.add("is-editing");
+  cell.textContent = "";
+  var committed = false;
+  var input = document.createElement("input");
+  input.type = "text";
+  input.className = "tbl-input";
+  input.maxLength = 80;
+  input.value = current;
+  input.setAttribute("aria-label", current + "の名前を直す");
+  cell.appendChild(input);
+  input.focus();
+  input.select();
+
+  function finish() {
+    cell.classList.remove("is-editing");
+    paintRoutineNameCell(cell, task);
+  }
+
+  function nextRoutineCell() {
+    var cells = visibleRoutineNameCells();
+    var index = cells.indexOf(cell);
+    return index >= 0 && index < cells.length - 1 ? cells[index + 1] : null;
+  }
+
+  function confirmEdit(moveNext) {
+    if (committed) {
+      return;
+    }
+    var next = input.value.trim();
+    if (!next) {
+      committed = true;
+      finish();
+      setEffortStatus("名前は必須です。", "error");
+      return;
+    }
+    committed = true;
+    var follow = moveNext ? nextRoutineCell() : null;
+    if (next === current) {
+      finish();
+      if (follow) {
+        makeRoutineNameEditable(follow);
+      }
+      return;
+    }
+    applyRoutineName(routineId, next);
+    finish();
+    if (follow) {
+      makeRoutineNameEditable(follow);
+    }
+    saveRoutineName(routineId, next)
+      .then(function () {
+        setEffortStatus("名前を保存しました。");
+      })
+      .catch(function (error) {
+        console.error(error);
+        applyRoutineName(routineId, current);
+        setEffortStatus(error.message || "保存できませんでした。", "error");
+      });
+  }
+
+  function cancelEdit() {
+    if (committed) {
+      return;
+    }
+    committed = true;
+    finish();
+  }
+
+  input.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      confirmEdit(false);
+    } else if (event.key === "Tab") {
+      event.preventDefault();
+      confirmEdit(true);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancelEdit();
+    }
+  });
+  input.addEventListener("blur", function () {
+    confirmEdit(false);
+  });
+}
+
+function renderEffortUserPlans() {
+  var host = document.getElementById("effort-user-plans");
+  if (!host) {
+    return;
+  }
+  host.innerHTML = "";
+  var assigned = effortProjects.filter(function (project) {
+    return effortAssignedCountForProject(project.id, effortYear, effortMonth) > 0;
+  });
+  if (!assigned.length) {
+    var empty = document.createElement("p");
+    empty.className = "empty-note";
+    empty.textContent = "割り当てた案件はありません。";
+    host.appendChild(empty);
+    return;
+  }
+  var wrap = document.createElement("div");
+  wrap.className = "effort-task-table-wrap";
+  var table = document.createElement("table");
+  table.className = "effort-task-table";
+  table.setAttribute("aria-labelledby", "effort-user-plan-heading");
+  var thead = document.createElement("thead");
+  thead.innerHTML =
+    "<tr>" +
+    '<th class="col-project">案件</th>' +
+    '<th class="num">割当</th><th class="num">実績</th><th class="num">差</th>' +
+    "</tr>";
+  table.appendChild(thead);
+  var tbody = document.createElement("tbody");
+  var planTotal = 0;
+  var hourTotal = 0;
+  var anyPlan = false;
+  assigned.forEach(function (project) {
+    var planned = findUserPlanHours(effortSubjectId, project.id, effortYear, effortMonth);
+    var hours = effortMonthHoursForProject(project.id, effortYear, effortMonth, effortSubjectId);
+    var hasPlan = planned != null;
+    if (hasPlan) {
+      planTotal += planned;
+      anyPlan = true;
+    }
+    hourTotal += hours;
+    var tr = document.createElement("tr");
+    var nameTd = document.createElement("td");
+    nameTd.className = "col-project";
+    nameTd.textContent = project.name;
+    var planTd = document.createElement("td");
+    planTd.className = "num task-plan";
+    planTd.textContent = hasPlan ? formatHours(planned) : "未設定";
+    var hourTd = document.createElement("td");
+    hourTd.className = "num task-actual";
+    hourTd.textContent = formatHours(hours);
+    var deltaTd = document.createElement("td");
+    deltaTd.className = "num";
+    deltaTd.textContent = formatDelta(hours, planned || 0, hasPlan);
+    tr.appendChild(nameTd);
+    tr.appendChild(planTd);
+    tr.appendChild(hourTd);
+    tr.appendChild(deltaTd);
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  var tfoot = document.createElement("tfoot");
+  tfoot.innerHTML =
+    "<tr>" +
+    "<th>合計</th>" +
+    '<td class="num task-plan">' + (anyPlan ? formatHours(planTotal) : "未設定") + "</td>" +
+    '<td class="num task-actual">' + formatHours(hourTotal) + "</td>" +
+    '<td class="num">' + formatDelta(hourTotal, planTotal, anyPlan) + "</td>" +
+    "</tr>";
+  table.appendChild(tfoot);
+  wrap.appendChild(table);
+  host.appendChild(wrap);
 }
 
 function renderEffort() {
   ensureEffortMonth();
+  resolveEffortSubject();
+  fillEffortUserSelect();
+  updateEffortDocumentTitle();
   updateEffortEmptyState();
   document.getElementById("effort-year").textContent = effortYear;
   document.getElementById("effort-month").textContent = effortMonth;
   var range = effortMonthRange(effortYear, effortMonth);
-  var monthHours = 0;
-  effortRows.forEach(function (row) {
-    if (row.date < range.from || row.date > range.to) {
-      return;
-    }
-    if (row.hours) {
-      monthHours += row.hours;
-    }
-  });
+  var monthHours = effortMonthHoursForUser(effortSubjectId, effortYear, effortMonth);
   var capacity = effortWorkdayCount(effortYear, effortMonth) * 7;
   document.getElementById("effort-sum-hours").textContent = formatHours(monthHours) + " H";
   document.getElementById("effort-sum-assigned").textContent =
@@ -805,6 +1272,8 @@ function renderEffort() {
   document.getElementById("effort-capacity-note").textContent =
     monthHours > capacity ? "目安を超えています" : "";
 
+  renderEffortProjectPlans(capacity);
+  renderEffortUserPlans();
   var groupsEl = document.getElementById("effort-task-groups");
   groupsEl.innerHTML = "";
   var visible = effortVisibleTasks(range);
@@ -820,11 +1289,12 @@ function renderEffort() {
     wrap.className = "effort-task-table-wrap";
     var table = document.createElement("table");
     table.className = "effort-task-table";
+    table.setAttribute("aria-labelledby", "effort-task-groups-heading");
     var thead = document.createElement("thead");
     thead.innerHTML =
       "<tr>" +
       '<th class="col-project">案件</th><th>タスク</th><th class="col-status">状態</th>' +
-      '<th class="num">計画</th><th class="num">実績</th><th class="num">差</th>' +
+      '<th class="num">日次計画</th><th class="num">実績</th><th class="num">差</th>' +
       "</tr>";
     table.appendChild(thead);
     var tbody = document.createElement("tbody");
@@ -845,6 +1315,9 @@ function renderEffort() {
         var hasPlan = false;
         effortRows.forEach(function (row) {
           if (row.task_id !== task.id) {
+            return;
+          }
+          if ((row.user_id || "") !== effortSubjectId) {
             return;
           }
           if (row.date >= range.from && row.date <= range.to) {
@@ -873,7 +1346,7 @@ function renderEffort() {
         }
         var taskTd = document.createElement("td");
         if (task.is_routine) {
-          taskTd.textContent = task.name;
+          paintRoutineNameCell(taskTd, task);
         } else {
           var link = document.createElement("a");
           link.href = projectPath(task.project_id);
@@ -907,7 +1380,7 @@ function renderEffort() {
         tr.appendChild(deltaTd);
         tbody.appendChild(tr);
       });
-      tbody.appendChild(effortSubtotalRow(projectPlan, projectHours, projectHasPlan));
+      tbody.appendChild(effortSubtotalRow(projectPlan, projectHours, projectHasPlan, "案件の小計"));
     });
     table.appendChild(tbody);
     var tfoot = document.createElement("tfoot");
@@ -927,43 +1400,7 @@ function renderEffort() {
     groupsEl.appendChild(wrap);
   }
 
-  renderEffortAssigned();
-  renderEffortCalendarGrid(effortYear, effortMonth);
-  renderEffortCalendarList(effortYear, effortMonth);
   renderEffortPlanTable(effortYear, effortMonth, effortPinnedTasks(effortYear, effortMonth), range);
-}
-
-function renderEffortAssigned() {
-  var list = document.getElementById("effort-assigned-list");
-  var empty = document.getElementById("effort-assigned-empty");
-  var items = effortAssignedProjects(effortYear, effortMonth);
-  list.innerHTML = "";
-  if (!items.length) {
-    empty.hidden = false;
-    list.hidden = true;
-    return;
-  }
-  empty.hidden = true;
-  list.hidden = false;
-  items.forEach(function (item) {
-    var li = document.createElement("li");
-    if (item.id === EFFORT_ROUTINE_ID) {
-      li.innerHTML =
-        '<div class="effort-assigned-card effort-assigned-card--static">' +
-        '<div class="effort-assigned-head"><h3>' + escapeHtml(item.name) +
-        "</h3></div>" +
-        '<p class="effort-assigned-meta">割り当て ' + item.taskCount +
-        " 件　今月の実績 " + formatHours(item.hours) + " H</p></div>";
-    } else {
-      li.innerHTML =
-        '<a class="effort-assigned-card" href="' + projectPath(item.id) + '" data-nav>' +
-        '<div class="effort-assigned-head"><h3>' + escapeHtml(item.name) +
-        '</h3><span class="open-label">開く</span></div>' +
-        '<p class="effort-assigned-meta">割り当て ' + item.taskCount +
-        " 件　今月の実績 " + formatHours(item.hours) + " H</p></a>";
-    }
-    list.appendChild(li);
-  });
 }
 
 function renderEffortPlanTable(year, month, visible, range) {
@@ -1053,7 +1490,11 @@ function renderEffortPlanTable(year, month, visible, range) {
       var nameTh = document.createElement("th");
       nameTh.className = "effort-plan-task";
       nameTh.rowSpan = 2;
-      nameTh.textContent = task.name;
+      if (task.is_routine) {
+        paintRoutineNameCell(nameTh, task);
+      } else {
+        nameTh.textContent = task.name;
+      }
       var planKind = document.createElement("th");
       planKind.className = "effort-plan-kind";
       planKind.textContent = "計画";
@@ -1149,11 +1590,15 @@ function effortPlanInputCell(dateStr, taskId, field, value) {
     td.textContent = "—";
     return td;
   }
+  if (!effortIsOwnBoard()) {
+    td.textContent = value != null ? formatHours(value) : "";
+    return td;
+  }
   var input = document.createElement("input");
-  input.type = "number";
-  input.min = "0";
-  input.max = "24";
-  input.step = "0.5";
+  input.type = "text";
+  input.inputMode = "decimal";
+  input.autocomplete = "off";
+  input.placeholder = "0";
   input.setAttribute("aria-label", (field === "planned" ? "計画 " : "実績 ") + dateStr);
   if (value != null) {
     input.value = String(value);
@@ -1161,7 +1606,7 @@ function effortPlanInputCell(dateStr, taskId, field, value) {
   input.addEventListener("change", function () {
     var parsed = parseEffortHours(input.value);
     if (parsed === false) {
-      setEffortStatus("時間は 0 から 24 の 0.5 刻みで入力してください。", "error");
+      setEffortStatus("時間は 0 から 24 の 0.25 刻みで入力してください。", "error");
       var entry = findEffortEntry(dateStr, taskId);
       input.value = entry && entry[field] != null ? String(entry[field]) : "";
       return;
@@ -1174,160 +1619,19 @@ function effortPlanInputCell(dateStr, taskId, field, value) {
   return td;
 }
 
-function renderEffortCalendarGrid(year, month) {
-  var grid = document.getElementById("effort-grid");
-  grid.innerHTML = "";
-  var firstDow = new Date(year, month - 1, 1).getDay();
-  var daysIn = new Date(year, month, 0).getDate();
-  var prevMonth = month === 1 ? 12 : month - 1;
-  var prevYear = month === 1 ? year - 1 : year;
-  var prevDays = new Date(prevYear, prevMonth, 0).getDate();
-  var total = Math.ceil((firstDow + daysIn) / 7) * 7;
-
-  for (var i = 0; i < total; i += 1) {
-    var cell = document.createElement("div");
-    cell.className = "cal-cell";
-    var day;
-    var cellYear = year;
-    var cellMonth = month;
-    var isOther = false;
-
-    if (i < firstDow) {
-      day = prevDays - firstDow + i + 1;
-      cellMonth = prevMonth;
-      cellYear = prevYear;
-      isOther = true;
-    } else if (i >= firstDow + daysIn) {
-      day = i - firstDow - daysIn + 1;
-      cellMonth = month === 12 ? 1 : month + 1;
-      cellYear = month === 12 ? year + 1 : year;
-      isOther = true;
-    } else {
-      day = i - firstDow + 1;
-    }
-
-    var dow = i % 7;
-    var dateStr = toDateStr(cellYear, cellMonth, day);
-    var nationalHoliday = !isOther && isEffortNationalHoliday(dateStr);
-    var customHoliday = !isOther && effortHasHolidayOff(dateStr);
-    var hasLeave = !isOther && effortHasLeaveOff(dateStr);
-    var isHoliday = nationalHoliday || customHoliday;
-    var blocked = !isOther && isEffortBlocked(dateStr);
-
-    if (isOther) {
-      cell.classList.add("cal-cell--other-month");
-    }
-    if (hasLeave) {
-      cell.classList.add("cal-cell--leave");
-    }
-    if (isHoliday) {
-      cell.classList.add("cal-cell--holiday");
-    }
-    if (dow === 0 || isHoliday) {
-      cell.classList.add("cal-cell--sun");
-    } else if (dow === 6) {
-      cell.classList.add("cal-cell--sat");
-    }
-    if (!isOther && dateStr === effortToday()) {
-      cell.classList.add("cal-cell--today");
-    }
-
-    var num = document.createElement("span");
-    num.className = "cal-date-num";
-    num.textContent = day;
-    cell.appendChild(num);
-
-    if (nationalHoliday) {
-      var holidayEl = document.createElement("span");
-      holidayEl.className = "cal-holiday-name";
-      holidayEl.textContent = holidayName(dateStr);
-      cell.appendChild(holidayEl);
-    } else if (customHoliday) {
-      var customHolidayEl = document.createElement("span");
-      customHolidayEl.className = "cal-holiday-name";
-      customHolidayEl.textContent = effortFirstOffName(dateStr, "holiday");
-      cell.appendChild(customHolidayEl);
-    }
-    if (hasLeave) {
-      var leaveEl = document.createElement("span");
-      leaveEl.className = "cal-leave-name";
-      leaveEl.textContent = effortFirstOffName(dateStr, "leave");
-      cell.appendChild(leaveEl);
-    }
-
-    if (!isOther) {
-      var dayEvents = getEffortDayEvents(dateStr);
-      if (dayEvents.length) {
-        cell.classList.add("cal-cell--has-events");
-        appendEffortEvents(cell, dayEvents, "cal-event", "cal-event-more");
-      }
-      if (blocked) {
-        cell.classList.add("cal-cell--blocked");
-      }
-    }
-    grid.appendChild(cell);
-  }
-}
-
-function renderEffortCalendarList(year, month) {
-  var list = document.getElementById("effort-list");
-  list.innerHTML = "";
-  var daysIn = new Date(year, month, 0).getDate();
-  for (var day = 1; day <= daysIn; day += 1) {
-    var dateStr = toDateStr(year, month, day);
-    var dow = new Date(year, month - 1, day).getDay();
-    var isHoliday = isEffortNationalHoliday(dateStr) || effortHasHolidayOff(dateStr);
-    var hasLeave = effortHasLeaveOff(dateStr);
-    var blocked = isEffortBlocked(dateStr);
-    var dayEvents = getEffortDayEvents(dateStr);
-    var row = document.createElement("div");
-    row.className = "cal-list-row";
-    if (dateStr === effortToday()) {
-      row.classList.add("cal-list-row--today");
-    }
-    if (hasLeave) {
-      row.classList.add("cal-list-row--leave");
-    }
-    if (isHoliday) {
-      row.classList.add("cal-list-row--holiday");
-    } else if (dow === 0) {
-      row.classList.add("cal-list-row--sun");
-    } else if (dow === 6) {
-      row.classList.add("cal-list-row--sat");
-    }
-    if (blocked) {
-      row.classList.add("cal-list-row--blocked");
-    }
-
-    var datePart = document.createElement("div");
-    datePart.className = "cal-list-date";
-    var dateNum = document.createElement("div");
-    dateNum.className = "cal-list-date-num";
-    dateNum.textContent = day;
-    var dateDay = document.createElement("div");
-    dateDay.className = "cal-list-date-day";
-    dateDay.textContent = isHoliday ? "休" : DAYS_JA[dow];
-    datePart.appendChild(dateNum);
-    datePart.appendChild(dateDay);
-    row.appendChild(datePart);
-
-    var eventsPart = document.createElement("div");
-    eventsPart.className = "cal-list-events";
-    if (!dayEvents.length) {
-      var empty = document.createElement("p");
-      empty.className = "cal-list-no-events";
-      empty.textContent = effortCalendarKind() === "planned" ? "計画なし" : "実績なし";
-      eventsPart.appendChild(empty);
-    } else {
-      appendEffortEvents(eventsPart, dayEvents, "cal-list-event", "cal-list-event-more");
-    }
-    row.appendChild(eventsPart);
-    list.appendChild(row);
-  }
-}
-
 function bindEffortUi() {
   bindEffortDatePickers();
+  document.getElementById("page-effort").addEventListener("click", function (event) {
+    var cell = event.target.closest("[data-routine-id].tbl-cell-editable");
+    var page = document.getElementById("page-effort");
+    if (!cell || !page.contains(cell) || cell.classList.contains("is-editing")) {
+      return;
+    }
+    if (page.querySelector("[data-routine-id].tbl-cell-editable.is-editing")) {
+      return;
+    }
+    makeRoutineNameEditable(cell);
+  });
   document.getElementById("effort-prev").addEventListener("click", function () {
     effortMonth -= 1;
     if (effortMonth < 1) {
@@ -1351,19 +1655,14 @@ function bindEffortUi() {
     renderEffort();
   });
 
+  document.getElementById("effort-user-select").addEventListener("change", function () {
+    navigate(effortPath(document.getElementById("effort-user-select").value));
+  });
+
   document.querySelectorAll("#page-effort button.summary-item").forEach(function (btn) {
     btn.addEventListener("click", function () {
-      setEffortPanel(btn.getAttribute("data-panel"), btn.getAttribute("data-days-view"), btn);
+      setEffortPanel(btn.getAttribute("data-panel"), btn);
     });
-  });
-  document.getElementById("effort-view-planned").addEventListener("click", function () {
-    setEffortView("planned");
-  });
-  document.getElementById("effort-view-actual").addEventListener("click", function () {
-    setEffortView("actual");
-  });
-  document.getElementById("effort-view-plan").addEventListener("click", function () {
-    setEffortView("plan");
   });
 
   bindEffortPickTable("effort-assign-list", "effort-assign-all");
@@ -1401,7 +1700,11 @@ function bindEffortUi() {
       return api("/api/effort-pins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ month: month, task_id: box.value })
+        body: JSON.stringify({
+          month: month,
+          task_id: box.value,
+          user_id: effortPinUserId()
+        })
       });
     });
     Promise.all(requests).then(function () {
@@ -1425,7 +1728,11 @@ function bindEffortUi() {
       return api("/api/effort-pins", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ month: month, task_id: box.value })
+        body: JSON.stringify({
+          month: month,
+          task_id: box.value,
+          user_id: effortPinUserId()
+        })
       });
     });
     Promise.all(requests).then(function () {
@@ -1482,7 +1789,8 @@ function bindEffortUi() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           month: effortMonthKey(effortYear, effortMonth),
-          task_id: task.id
+          task_id: task.id,
+          user_id: effortPinUserId()
         })
       });
     }).then(function () {

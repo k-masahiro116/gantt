@@ -22,78 +22,66 @@
   margin-top: 0;
 }
 
-.effort-page[data-effort-panel="assigned"] .effort-days-controls,
-.effort-page[data-effort-panel="tasks"] .effort-days-controls,
-.effort-page .effort-plan-actions {
+#effort-user-select {
+  box-sizing: border-box;
+  min-height: 40px;
+  min-width: 160px;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #afc1d6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1a2332;
+  font: inherit;
+}
+
+.effort-page[data-effort-panel="assigned"] .effort-plan-actions,
+.effort-page[data-effort-panel="tasks"] .effort-plan-actions {
   display: none;
 }
 
-.effort-page[data-effort-panel="days"][data-effort-view="plan"] .effort-plan-actions {
+.effort-page[data-effort-panel="days"] .effort-plan-actions {
   display: flex;
   margin: 0;
-}
-
-.effort-assigned-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 12px;
-}
-
-.effort-assigned-card {
-  box-sizing: border-box;
-  display: block;
-  padding: 14px 16px;
-  background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.effort-assigned-card:hover,
-.effort-assigned-card:focus-visible {
-  border-color: var(--color-accent);
-  background: var(--color-accent-bg);
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.effort-assigned-card--static {
-  cursor: default;
-}
-
-.effort-assigned-card--static:hover,
-.effort-assigned-card--static:focus-visible {
-  border-color: var(--color-border);
-  background: #fff;
-  outline: none;
-}
-
-.effort-assigned-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.effort-assigned-head h3 {
-  margin: 0;
-  font-size: 16px;
-}
-
-.effort-assigned-meta {
-  margin: 8px 0 0;
-  color: #5a6a7a;
-  font-size: 13px;
 }
 
 .effort-capacity-note {
-  min-height: 1.4em;
-  margin: 0 0 16px;
   color: #5a6a7a;
   font-size: 13px;
+}
+
+.effort-tasks-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 0.9fr);
+  gap: 24px 32px;
+  align-items: start;
+}
+
+.effort-page .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.effort-page .effort-panel > h2,
+.effort-page .effort-tasks-col > h3 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .effort-task-table-wrap {
@@ -130,13 +118,39 @@
   white-space: nowrap;
 }
 
+.effort-task-table .col-assign {
+  width: 6.5em;
+  max-width: 6.5em;
+}
+
 .effort-task-table .col-project {
-  width: 15em;
-  max-width: 15em;
+  width: 18em;
+  max-width: 18em;
   color: #5a6a7a;
   font-weight: 700;
   line-height: 1.4;
   word-break: break-word;
+}
+
+.effort-project-open {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.effort-task-table .open-label {
+  flex-shrink: 0;
+  color: var(--color-accent);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.effort-task-table .open-label:hover,
+.effort-task-table .open-label:focus-visible {
+  color: var(--color-accent-dark);
+  text-decoration: underline;
 }
 
 .effort-task-table .col-status {
@@ -169,6 +183,51 @@
   color: #065f46;
 }
 
+.effort-task-table input {
+  width: 72px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 13px;
+  text-align: right;
+  appearance: textfield;
+}
+
+.effort-task-table .tbl-cell-editable {
+  cursor: pointer;
+}
+
+.effort-task-table td.tbl-cell-editable:hover {
+  background: var(--color-accent-bg);
+}
+
+.effort-task-table td.tbl-cell-editable.is-editing,
+.effort-task-table td.tbl-cell-editable.is-editing:hover {
+  padding: 0;
+  cursor: default;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.effort-task-table .tbl-cell-editable .tbl-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  appearance: none;
+}
+
 .effort-task-table a {
   color: inherit;
   font-weight: 700;
@@ -192,16 +251,6 @@
   color: var(--color-overdue-strong);
   font-size: 12px;
   font-weight: 700;
-}
-
-#effort-board[data-effort-view="plan"] .cal-grid-view,
-#effort-board[data-effort-view="plan"] .cal-list-view {
-  display: none;
-}
-
-#effort-board[data-effort-view="planned"] .effort-plan-board,
-#effort-board[data-effort-view="actual"] .effort-plan-board {
-  display: none;
 }
 
 .effort-plan-scroll {
@@ -354,6 +403,41 @@
   border-radius: 4px;
   font: inherit;
   font-size: 13px;
+  text-align: right;
+  appearance: textfield;
+}
+
+.effort-plan-table .tbl-cell-editable {
+  cursor: pointer;
+}
+
+.effort-plan-table th.tbl-cell-editable:hover {
+  background: var(--color-accent-bg);
+}
+
+.effort-plan-table th.tbl-cell-editable.is-editing,
+.effort-plan-table th.tbl-cell-editable.is-editing:hover {
+  padding: 0;
+  cursor: default;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.effort-plan-table .tbl-cell-editable .tbl-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 8px;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  appearance: none;
 }
 
 .effort-plan-row--planned td,
@@ -694,43 +778,9 @@ form.effort-form--create .form-actions {
   text-decoration: underline;
 }
 
-.cal-event--planned,
-.cal-list-event--planned {
-  background: #e8f1fd;
-  color: #1554a0;
-}
-
-.effort-page .cal-list-row {
-  cursor: default;
-}
-
-.effort-page .cal-list-row--active {
-  cursor: pointer;
-}
-
-.effort-page .cal-list-row--active:hover {
-  background: #f4f8ff;
-}
-
-.effort-page .cal-list-row:hover {
-  background: inherit;
-}
-
-.effort-page .cal-list-row--leave:hover {
-  background: #eef2ff;
-}
-
-.effort-page .cal-list-row--active.cal-list-row--leave:hover {
-  background: #f4f8ff;
-}
-
-@media (max-width: 767px) {
-  .effort-page .cal-grid-view {
-    display: none;
-  }
-
-  .effort-page .cal-list-view {
-    display: block;
+@media (max-width: 880px) {
+  .effort-tasks-split {
+    grid-template-columns: 1fr;
   }
 }
 

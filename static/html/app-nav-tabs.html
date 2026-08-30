@@ -1,0 +1,6 @@
+<div class="app-nav-tabs">
+  <a href="/" data-nav data-nav-page="dashboard"{% if nav_page == "dashboard" %} aria-current="page"{% endif %}>ダッシュボード</a>
+  <a href="{% if nav_project_id %}/project/{{ nav_project_id }}{% else %}#{% endif %}" data-nav data-nav-page="gantt" data-nav-project{% if nav_page == "gantt" %} aria-current="page"{% endif %}{% if not nav_project_id %} aria-disabled="true" tabindex="-1"{% endif %}>プロジェクト管理</a>
+  <a href="/effort" data-nav data-nav-page="effort"{% if nav_page == "effort" %} aria-current="page"{% endif %}>工数管理</a>
+  <a href="/users" data-nav data-nav-page="users"{% if nav_page == "users" %} aria-current="page"{% endif %}>ユーザー</a>
+</div>

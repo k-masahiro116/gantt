@@ -1,0 +1,86 @@
+/* 門（初期設定・ログイン）。3 トップの gutter は触らない */
+
+body.gate-body {
+  margin: 0;
+  min-height: 100vh;
+  color: #1a2332;
+  font-family: sans-serif;
+  background: #f4f6f9;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.gate-card {
+  box-sizing: border-box;
+  width: min(28rem, calc(100% - 48px));
+  margin: 12vh auto 48px;
+  padding: 32px 28px;
+  background: #fff;
+  border: 1px solid #d0d7e0;
+  border-radius: 8px;
+}
+
+.gate-card h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.gate-lede {
+  margin: 0 0 20px;
+  color: #5a6a7a;
+  line-height: 1.5;
+}
+
+.gate-status {
+  margin: 0 0 16px;
+  color: #9b1c1c;
+}
+
+.gate-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gate-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #24486f;
+}
+
+.gate-card input {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #afc1d6;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+  color: #1a2332;
+}
+
+.gate-card input:focus-visible,
+.gate-card button:focus-visible {
+  outline: 2px solid #2b7fe8;
+  outline-offset: 2px;
+}
+
+.gate-card button[type="submit"] {
+  margin-top: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid #1554a0;
+  border-radius: 6px;
+  background: #2b7fe8;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

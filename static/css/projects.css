@@ -1,0 +1,344 @@
+/* 案件の一覧。枠の余白は base.css。表はユーザー一覧と同じ骨格 */
+
+#projects-add-btn {
+  margin: 0 0 16px;
+}
+
+.projects-page .toolbar {
+  margin: 0 0 16px;
+}
+
+.projects-page .toolbar select {
+  box-sizing: border-box;
+  min-height: 40px;
+  min-width: 160px;
+  padding: 8px 10px;
+  border: 1px solid #afc1d6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.count-text {
+  font-size: 13px;
+  color: #5a6a7a;
+}
+
+.projects-table-wrap {
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.projects-table-wrap.is-cal-open {
+  overflow: visible;
+}
+
+.projects-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.projects-table th,
+.projects-table td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.projects-table th {
+  font-size: 13px;
+  color: #5a6a7a;
+}
+
+.projects-table th.tbl-sortable {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.projects-table th.tbl-sortable:hover {
+  background: var(--color-accent-bg);
+}
+
+.tbl-sort-icon {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 11px;
+  opacity: 0.6;
+  vertical-align: middle;
+}
+
+.tbl-sort-icon.is-active {
+  opacity: 1;
+}
+
+.tbl-edit-hint {
+  margin-left: 6px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.projects-table tr:last-child td {
+  border-bottom: none;
+}
+
+.tbl-cell-readonly {
+  cursor: default;
+}
+
+.tbl-date,
+.tbl-id {
+  white-space: nowrap;
+}
+
+.tbl-unset,
+.projects-state.is-closed {
+  color: #6b7280;
+}
+
+.projects-state {
+  color: #1a2332;
+}
+
+.tbl-cell-editable {
+  cursor: pointer;
+}
+
+.tbl-cell-editable:hover {
+  background: var(--color-accent-bg);
+}
+
+.tbl-cell-editable.is-editing {
+  padding: 0;
+  cursor: default;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.tbl-cell-editable.is-editing:hover {
+  background: #ffffff;
+}
+
+.tbl-input,
+.tbl-select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+}
+
+.tbl-select {
+  cursor: pointer;
+}
+
+.dp-wrap {
+  position: relative;
+  display: block;
+}
+
+.dp-calendar {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 200;
+  width: 270px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.dp-calendar.is-open {
+  display: block;
+}
+
+.dp-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.dp-cal-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.dp-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #afc1d6;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #5a6a7a;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dp-nav-btn:hover {
+  background: var(--color-accent-bg);
+}
+
+.dp-weekdays,
+.dp-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.dp-weekdays {
+  margin-bottom: 4px;
+}
+
+.dp-wd {
+  padding: 3px 0;
+  color: #9aa5b4;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.dp-wd--sun {
+  color: #e53e3e;
+}
+
+.dp-wd--sat {
+  color: var(--color-accent);
+}
+
+.dp-cal-grid {
+  gap: 2px;
+}
+
+.dp-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  border-radius: 4px;
+  color: var(--color-text);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dp-cell:hover {
+  background: var(--color-accent-bg);
+}
+
+.dp-cell--other-month {
+  color: #c5cad4;
+  cursor: default;
+}
+
+.dp-cell--other-month:hover {
+  background: transparent;
+}
+
+.dp-cell--sun {
+  color: #e53e3e;
+}
+
+.dp-cell--sat {
+  color: var(--color-accent);
+}
+
+.dp-cell--today:not(.dp-cell--selected) {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.dp-cell--selected {
+  background: var(--color-accent) !important;
+  color: #ffffff !important;
+  border-radius: 50%;
+  font-weight: 600;
+}
+
+.row-done .tbl-cell-editable {
+  color: #6b7280;
+}
+
+.projects-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.projects-row-actions a {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #afc1d6;
+  border-radius: 6px;
+  background: #fff;
+  color: #24486f;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 16px 0 0;
+}
+
+.pager-btn {
+  box-sizing: border-box;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #afc1d6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #24486f;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pager-btn:hover:not(:disabled):not(.is-active) {
+  background: var(--color-accent-bg);
+}
+
+.pager-btn.is-active {
+  border-color: var(--color-accent-dark);
+  background: #2b7fe8;
+  color: #ffffff;
+}
+
+.pager-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tbl-empty {
+  text-align: center;
+  color: #5a6a7a;
+  padding: 24px 14px;
+}

@@ -151,10 +151,37 @@ function hideTaskPopup() {
   hideGanttPopup();
 }
 
+function selectedTaskColor() {
+  var checked = document.querySelector('#task-form input[name="task_color"]:checked');
+  return checked ? checked.value : "";
+}
+
+function setTaskColor(token) {
+  var wanted = String(token || "");
+  var inputs = document.querySelectorAll('#task-form input[name="task_color"]');
+  var matched = false;
+  Array.prototype.forEach.call(inputs, function (input) {
+    input.checked = input.value === wanted;
+    if (input.checked) {
+      matched = true;
+    }
+  });
+  if (!matched && inputs[0]) {
+    inputs[0].checked = true;
+  }
+}
+
 function popupDetailHtml(task) {
   var overdueHtml = isOverdue(task) ? '<span class="overdue-badge">遅延</span>' : "";
   var details = escapeHtml(String(task.start || "—")) + " 〜 " + escapeHtml(String(task.end || "—"));
   details += "<br>進捗 " + escapeHtml(String(task.progress)) + "%";
+  if (task.assignee) {
+    details += "<br>担当 " + escapeHtml(task.assignee);
+  }
+  var color = taskColorMeta(task.color);
+  if (color.token) {
+    details += "<br>色 " + escapeHtml(color.label);
+  }
   return {
     title: escapeHtml(task.name),
     subtitle: statusBadgeHtml(task) + overdueHtml,
@@ -197,6 +224,7 @@ function startEditFromPopup(taskId) {
 }
 
 function closeTaskModal() {
+  pendingInsertIndex = null;
   if (taskModal.open) {
     taskModal.close();
   }
@@ -233,6 +261,7 @@ function showTaskEffortSummary(taskId) {
 function resetForm() {
   selectedId = null;
   editingOffId = null;
+  pendingInsertIndex = null;
   hideTaskEffortSummary();
   form.reset();
   document.getElementById("task-id").value = "";
@@ -241,6 +270,7 @@ function resetForm() {
   document.getElementById("task-start").value = dates.start;
   document.getElementById("task-end").value = dates.end;
   document.getElementById("task-progress").value = "0";
+  setTaskColor("");
   syncStatusPreview();
   formHeading.textContent = "タスクを追加";
   saveButton.textContent = "追加";
@@ -251,9 +281,17 @@ function resetForm() {
   renderTable();
 }
 
+function startAddAtIndex(index) {
+  hideTaskPopup();
+  resetForm();
+  pendingInsertIndex = index;
+  openTaskModal();
+}
+
 function startAddFromSpacer(task) {
   hideTaskPopup();
   hideTaskEffortSummary();
+  pendingInsertIndex = null;
   selectedId = task.id;
   editingOffId = null;
   form.reset();
@@ -263,6 +301,7 @@ function startAddFromSpacer(task) {
   document.getElementById("task-start").value = task.start || defaultTaskDates().start;
   document.getElementById("task-end").value = task.end || defaultTaskDates().end;
   document.getElementById("task-progress").value = "0";
+  setTaskColor("");
   syncStatusPreview();
   confirmedDepIds = [];
   fillDependencySelect(task.id);
@@ -276,6 +315,7 @@ function startAddFromSpacer(task) {
 
 function startEdit(task) {
   hideTaskPopup();
+  pendingInsertIndex = null;
   selectedId = task.id;
   editingOffId = null;
   setFormMode("task");
@@ -284,6 +324,8 @@ function startEdit(task) {
   document.getElementById("task-start").value = task.start;
   document.getElementById("task-end").value = task.end;
   document.getElementById("task-progress").value = String(task.progress);
+  document.getElementById("task-assignee").value = task.assignee || "";
+  setTaskColor(task.color);
   syncStatusPreview();
   fillDependencySelect(task.id);
   setDependencySelection(task.dependencies);

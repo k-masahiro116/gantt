@@ -44,15 +44,105 @@ function bindGanttPressGuard(container) {
 
 function insertRowLabel(index) {
   if (index <= 0) {
-    return "上に空行を追加";
+    return "上に追加";
   }
   if (index >= tasks.length) {
-    return "下に空行を追加";
+    return "下に追加";
   }
-  return "この間に空行を追加";
+  return "この間に追加";
+}
+
+function closeGutterInsertMenu() {
+  if (!gutterInsertMenu) {
+    return;
+  }
+  gutterInsertMenu.hidden = true;
+  delete gutterInsertMenu.dataset.insertIndex;
+  if (gutterInsertTrigger) {
+    gutterInsertTrigger.setAttribute("aria-expanded", "false");
+    gutterInsertTrigger = null;
+  }
+  highlightInsertRow(0, false);
+}
+
+function openGutterInsertMenu(btn) {
+  if (!gutterInsertMenu) {
+    return;
+  }
+  if (typeof closeProjectMenu === "function") {
+    closeProjectMenu();
+  }
+  closeGutterInsertMenu();
+  gutterInsertTrigger = btn;
+  gutterInsertMenu.dataset.insertIndex = btn.dataset.insertIndex;
+  btn.setAttribute("aria-expanded", "true");
+  gutterInsertMenu.hidden = false;
+  var rect = btn.getBoundingClientRect();
+  gutterInsertMenu.style.left = rect.right + 4 + "px";
+  gutterInsertMenu.style.top = rect.top + "px";
+  var menuRect = gutterInsertMenu.getBoundingClientRect();
+  if (menuRect.bottom > window.innerHeight - 8) {
+    gutterInsertMenu.style.top = Math.max(8, rect.bottom - menuRect.height) + "px";
+  }
+  highlightInsertRow(Number(btn.dataset.insertIndex), true);
+}
+
+function toggleGutterInsertMenu(btn) {
+  if (gutterInsertTrigger === btn && gutterInsertMenu && !gutterInsertMenu.hidden) {
+    closeGutterInsertMenu();
+    highlightInsertRow(0, false);
+    return;
+  }
+  openGutterInsertMenu(btn);
+}
+
+function bindGutterInsertMenu() {
+  if (!gutterInsertMenu || gutterInsertMenu.dataset.bound === "true") {
+    return;
+  }
+  gutterInsertMenu.dataset.bound = "true";
+  gutterInsertMenu.addEventListener("click", function (event) {
+    var kindBtn = event.target.closest("[data-insert-kind]");
+    if (!kindBtn) {
+      return;
+    }
+    var index = Number(gutterInsertMenu.dataset.insertIndex);
+    var kind = kindBtn.dataset.insertKind;
+    closeGutterInsertMenu();
+    if (kind === "spacer") {
+      insertSpacer(index);
+    } else if (kind === "task") {
+      startAddAtIndex(index);
+    }
+  });
+}
+
+function highlightInsertRow(index, active) {
+  var board = document.getElementById("gantt-board");
+  if (!board) {
+    return;
+  }
+  var guide = board.querySelector(".gantt-insert-guide");
+  if (!active) {
+    if (guide) {
+      guide.hidden = true;
+    }
+    return;
+  }
+  if (!guide) {
+    guide = document.createElement("div");
+    guide.className = "gantt-insert-guide";
+    guide.hidden = true;
+    board.appendChild(guide);
+  }
+  guide.style.top = GANTT_HEADER_HEIGHT + index * GANTT_ROW_HEIGHT + "px";
+  guide.hidden = false;
 }
 
 function renderGutter() {
+  closeGutterInsertMenu();
+  bindGutterInsertMenu();
+  highlightInsertRow(0, false);
   ganttGutter.innerHTML = "";
   var height = GANTT_HEADER_HEIGHT + Math.max(tasks.length, 1) * GANTT_ROW_HEIGHT;
   if (ganttInstance && ganttInstance.$container && ganttInstance.$container.style.height) {
@@ -67,8 +157,19 @@ function renderGutter() {
     insertBtn.dataset.insertIndex = String(index);
     insertBtn.title = insertRowLabel(index);
     insertBtn.setAttribute("aria-label", insertRowLabel(index));
+    insertBtn.setAttribute("aria-haspopup", "menu");
+    insertBtn.setAttribute("aria-expanded", "false");
+    insertBtn.setAttribute("aria-controls", "gutter-insert-menu");
     insertBtn.textContent = "+";
     insertBtn.style.top = GANTT_HEADER_HEIGHT + index * GANTT_ROW_HEIGHT - 10 + "px";
+    insertBtn.addEventListener("mouseenter", function () {
+      highlightInsertRow(Number(this.dataset.insertIndex), true);
+    });
+    insertBtn.addEventListener("mouseleave", function () {
+      if (gutterInsertTrigger !== this) {
+        highlightInsertRow(Number(this.dataset.insertIndex), false);
+      }
+    });
     ganttGutter.appendChild(insertBtn);
   }
 
@@ -211,17 +312,23 @@ function ignoreVerticalWheelOnGantt(container) {
   );
 }
 
+function weekLowerText(weekStart) {
+  var weekEnd = new Date(weekStart.getTime());
+  weekEnd.setDate(weekEnd.getDate() + 6);
+  return weekStart.getDate() + " - " + weekEnd.getDate();
+}
+
+function initGanttViewModeOverrides() {
+  Gantt.VIEW_MODE.WEEK.lower_text = weekLowerText;
+  Gantt.VIEW_MODE.MONTH.padding = ["2y", "2y"];
+  Gantt.VIEW_MODE.MONTH.column_width = 140;
+}
+
 function applyMonthDisplayRange(gantt) {
-  if (!gantt || !gantt.options || !Array.isArray(gantt.options.view_modes)) {
+  if (!gantt || !gantt.options) {
     return;
   }
   gantt.options.infinite_padding = false;
-  gantt.options.view_modes.forEach(function (mode) {
-    if (mode.name === "Month") {
-      mode.padding = ["2y", "2y"];
-      mode.column_width = 140;
-    }
-  });
 }
 
 function renderEmptyGantt(message) {
@@ -229,6 +336,7 @@ function renderEmptyGantt(message) {
   chartElement.innerHTML = '<p class="gantt-empty">' + escapeHtml(message) + "</p>";
   renderGutter();
   scrollTodayBtn.disabled = true;
+  renderGanttColorLegend();
 }
 
 function getGanttScrollEl() {
@@ -334,6 +442,7 @@ function renderGantt(options) {
   mount.id = "gantt-chart-mount";
   chartElement.appendChild(mount);
 
+  initGanttViewModeOverrides();
   ganttInstance = new Gantt(mount, toGanttTasks(), {
     view_mode: currentViewMode,
     scroll_to: "start",
@@ -422,5 +531,18 @@ function renderGantt(options) {
   freezeGanttAnimations();
   scrollTodayBtn.disabled = false;
   applyScrollLeft(savedScroll, options.focusId);
+  renderGanttColorLegend();
+}
+
+function renderGanttColorLegend() {
+  var legend = document.getElementById("gantt-color-legend");
+  if (!legend) {
+    return;
+  }
+  legend.innerHTML = "色 " + TASK_COLORS.map(function (item) {
+    return '<span class="gantt-color-legend-item"><span class="task-color-dot" style="background:' +
+      item.swatch + '"></span>' + escapeHtml(item.label) + "</span>";
+  }).join("");
+  legend.hidden = false;
 }
 

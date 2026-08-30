@@ -76,14 +76,30 @@
 
 .gantt-demo[data-workspace-view="gantt"] .calendar-board,
 .gantt-demo[data-workspace-view="gantt"] .task-board,
+.gantt-demo[data-workspace-view="gantt"] .project-hours-board,
 .gantt-demo[data-workspace-view="calendar"] .gantt-board,
+.gantt-demo[data-workspace-view="calendar"] .gutter-insert-menu,
+.gantt-demo[data-workspace-view="calendar"] .gantt-color-legend,
 .gantt-demo[data-workspace-view="calendar"] .task-board,
+.gantt-demo[data-workspace-view="calendar"] .project-hours-board,
 .gantt-demo[data-workspace-view="calendar"] #gantt-mode-controls,
 .gantt-demo[data-workspace-view="calendar"] #scroll-today-btn,
 .gantt-demo[data-workspace-view="tasks"] .gantt-board,
+.gantt-demo[data-workspace-view="tasks"] .gutter-insert-menu,
+.gantt-demo[data-workspace-view="tasks"] .gantt-color-legend,
 .gantt-demo[data-workspace-view="tasks"] .calendar-board,
+.gantt-demo[data-workspace-view="tasks"] .project-hours-board,
 .gantt-demo[data-workspace-view="tasks"] #gantt-mode-controls,
-.gantt-demo[data-workspace-view="tasks"] #scroll-today-btn {
+.gantt-demo[data-workspace-view="tasks"] #scroll-today-btn,
+.gantt-demo[data-workspace-view="effort"] .gantt-board,
+.gantt-demo[data-workspace-view="effort"] .gutter-insert-menu,
+.gantt-demo[data-workspace-view="effort"] .gantt-color-legend,
+.gantt-demo[data-workspace-view="effort"] .calendar-board,
+.gantt-demo[data-workspace-view="effort"] .task-board,
+.gantt-demo[data-workspace-view="effort"] #gantt-mode-controls,
+.gantt-demo[data-workspace-view="effort"] #scroll-today-btn,
+.gantt-demo[data-workspace-view="effort"] #person-alloc-toggle,
+.gantt-demo[data-workspace-view="effort"] .person-alloc-pane {
   display: none;
 }
 

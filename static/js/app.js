@@ -4,35 +4,61 @@ function boot() {
   var route = parseRoute();
   pageDashboard.hidden = route.page !== "dashboard";
   pageEffort.hidden = route.page !== "effort";
+  if (pageUsers) {
+    pageUsers.hidden = route.page !== "users";
+  }
+  if (pageProjects) {
+    pageProjects.hidden = route.page !== "projects";
+  }
   pageGantt.hidden = route.page !== "gantt";
   closeProjectMenu();
+  closeGutterInsertMenu();
   closeCalendarDialog();
   closeEffortDialogs();
+  if (typeof closeUsersModal === "function") {
+    closeUsersModal();
+  }
+  syncAppNav();
+  var loading;
   if (route.page === "dashboard") {
     document.title = "ダッシュボード";
     closeTaskModal();
     hideTaskPopup();
-    return loadDashboard();
-  }
-  if (route.page === "effort") {
+    loading = loadDashboard();
+  } else if (route.page === "effort") {
     document.title = "工数管理";
     closeTaskModal();
     hideTaskPopup();
-    return loadEffort();
+    loading = loadEffort();
+  } else if (route.page === "users") {
+    document.title = "ユーザー";
+    closeTaskModal();
+    hideTaskPopup();
+    loading = loadUsers();
+  } else if (route.page === "projects") {
+    document.title = "一覧";
+    closeTaskModal();
+    hideTaskPopup();
+    loading = loadProjectList();
+  } else {
+    applyWorkspaceView();
+    restoreWorkspacePanes();
+    loadingElement.hidden = false;
+    chartElement.setAttribute("aria-busy", "true");
+    var hints = {
+      calendar: "日付を押すとその日の予定を確認できます。休暇・休日も日付から追加できます。",
+      tasks: "一覧から編集・並び替え・削除ができます。",
+      effort: "計画はクリックしてその場で直します。実績は見るだけです。",
+      gantt: "タスクバーをドラッグして日程を変えられます。クリックすると詳細が開きます。"
+    };
+    loading = loadApp(hints[currentWorkspaceView()] || hints.gantt).catch(function (error) {
+      console.error(error);
+      loadingElement.hidden = true;
+      setStatus("タスクを読み込めませんでした。サーバーが起動しているか確認してください。", "error");
+    });
   }
-  applyWorkspaceView();
-  applyTimelinePane(readTimelineOpen());
-  loadingElement.hidden = false;
-  chartElement.setAttribute("aria-busy", "true");
-  var hints = {
-    calendar: "日付を押すとその日の予定を確認できます。休暇・休日も日付から追加できます。",
-    tasks: "一覧から編集・並び替え・削除ができます。",
-    gantt: "タスクバーをドラッグして日程を変えられます。クリックすると詳細が開きます。"
-  };
-  return loadApp(hints[currentWorkspaceView()] || hints.gantt).catch(function (error) {
-    console.error(error);
-    loadingElement.hidden = true;
-    setStatus("タスクを読み込めませんでした。サーバーが起動しているか確認してください。", "error");
+  return Promise.resolve(loading).then(function () {
+    return ensureNavProjects();
   });
 }
 
@@ -70,6 +96,9 @@ workspaceViewButtons.forEach(function (button) {
 if (timelineToggle) {
   timelineToggle.addEventListener("click", function () {
     var open = !isTimelineOpen();
+    if (open && typeof closePersonAllocForTimeline === "function") {
+      closePersonAllocForTimeline();
+    }
     applyTimelinePane(open);
     persistTimelineOpen(open);
   });
@@ -150,7 +179,11 @@ document.addEventListener("keydown", function (event) {
       closeCalendarDialog();
     }
     closeEffortDialogs();
+    if (typeof closeUsersModal === "function") {
+      closeUsersModal();
+    }
     hideTaskPopup();
+    closeGutterInsertMenu();
   }
 });
 
@@ -208,10 +241,16 @@ form.addEventListener("submit", function (event) {
     start: document.getElementById("task-start").value,
     end: document.getElementById("task-end").value,
     progress: Number(document.getElementById("task-progress").value),
-    dependencies: selectedDependencies()
+    dependencies: selectedDependencies(),
+    assignee: document.getElementById("task-assignee").value.trim(),
+    color: selectedTaskColor()
   };
   if (convertingSpacer) {
     payload.row_type = "task";
+  }
+  var createBody = Object.assign({ project_id: currentProjectId }, payload);
+  if (!editingId && pendingInsertIndex != null) {
+    createBody.index = pendingInsertIndex;
   }
   var request = editingId
     ? api("/api/tasks/" + encodeURIComponent(editingId), {
@@ -222,7 +261,7 @@ form.addEventListener("submit", function (event) {
     : api("/api/tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.assign({ project_id: currentProjectId }, payload))
+        body: JSON.stringify(createBody)
       });
 
   request
@@ -271,6 +310,7 @@ document.querySelectorAll(".dash-add-project").forEach(function (btn) {
 
 projectMenuBtn.addEventListener("click", function (event) {
   event.stopPropagation();
+  closeGutterInsertMenu();
   if (projectMenuPanel.hidden) {
     projectMenuPanel.hidden = false;
     projectMenuBtn.setAttribute("aria-expanded", "true");
@@ -288,6 +328,45 @@ renameProjectBtn.addEventListener("click", function () {
   }
   openProjectModal("rename", project);
 });
+
+if (duplicateProjectBtn) {
+  duplicateProjectBtn.addEventListener("click", function () {
+    closeProjectMenu();
+    var project = currentProject();
+    if (!project) {
+      return;
+    }
+    setStatus("複製しています…", "busy");
+    api("/api/projects/" + encodeURIComponent(project.id) + "/duplicate", { method: "POST" })
+      .then(function (created) {
+        setStatus("複製しました。");
+        navigate(projectPath(created.id));
+      })
+      .catch(function (error) {
+        console.error(error);
+        setStatus("複製に失敗しました: " + error.message, "error");
+      });
+  });
+}
+
+if (exportCsvBtn) {
+  exportCsvBtn.addEventListener("click", function () {
+    closeProjectMenu();
+    var project = currentProject();
+    if (!project) {
+      return;
+    }
+    setStatus("書き出しています…", "busy");
+    downloadProjectCsv(project.id, project.name)
+      .then(function () {
+        setStatus("CSVを書き出しました。");
+      })
+      .catch(function (error) {
+        console.error(error);
+        setStatus("書き出しに失敗しました: " + error.message, "error");
+      });
+  });
+}
 
 deleteProjectBtn.addEventListener("click", function () {
   closeProjectMenu();
@@ -353,8 +432,14 @@ projectForm.addEventListener("submit", function (event) {
     .then(function (project) {
       closeProjectModal();
       if (!editingId && project && project.id) {
+        if (typeof isProjectsPage === "function" && isProjectsPage()) {
+          return loadProjectList("プロジェクトを追加しました。");
+        }
         navigate(projectPath(project.id));
         return;
+      }
+      if (typeof isProjectsPage === "function" && isProjectsPage()) {
+        return loadProjectList("プロジェクト名を変更しました。");
       }
       if (isDashboard()) {
         return loadDashboard("プロジェクト名を変更しました。");
@@ -364,7 +449,9 @@ projectForm.addEventListener("submit", function (event) {
     .catch(function (error) {
       console.error(error);
       var text = "保存に失敗しました: " + error.message;
-      if (isDashboard()) {
+      if (typeof isProjectsPage === "function" && isProjectsPage()) {
+        setProjectsStatus(text, "error");
+      } else if (isDashboard()) {
         setDashStatus(text, "error");
       } else {
         setStatus(text, "error");
@@ -424,13 +511,26 @@ document.addEventListener("click", function (event) {
   var nav = event.target.closest("a[data-nav]");
   if (nav && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
-    navigate(nav.getAttribute("href"));
+    if (nav.getAttribute("aria-disabled") === "true" || nav.getAttribute("aria-current") === "page") {
+      return;
+    }
+    var href = nav.getAttribute("href");
+    if (!href || href === "#") {
+      return;
+    }
+    navigate(href);
   }
   if (cdDropdown && !cdDropdown.contains(event.target)) {
     closeDepPanel();
   }
   if (!event.target.closest(".project-menu")) {
     closeProjectMenu();
+  }
+  if (
+    !event.target.closest("#gutter-insert-menu") &&
+    !event.target.closest(".insert-row-btn")
+  ) {
+    closeGutterInsertMenu();
   }
   if (taskPopup && !taskPopup.hidden && !taskPopup.contains(event.target)) {
     taskPopup.hidden = true;
@@ -510,7 +610,7 @@ tableBody.addEventListener("click", function (event) {
 ganttGutter.addEventListener("click", function (event) {
   var insertBtn = event.target.closest("[data-insert-index]");
   if (insertBtn) {
-    insertSpacer(Number(insertBtn.dataset.insertIndex));
+    toggleGutterInsertMenu(insertBtn);
     return;
   }
   var removeBtn = event.target.closest("[data-remove-id]");

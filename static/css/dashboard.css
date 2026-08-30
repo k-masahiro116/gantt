@@ -291,6 +291,11 @@ a.dash-panel--effort:focus-visible {
   font-weight: 700;
 }
 
+.today-row .assignee {
+  color: #5a6a7a;
+  font-size: 13px;
+}
+
 .today-row .project {
   margin-left: auto;
   color: #5a6a7a;

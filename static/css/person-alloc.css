@@ -1,0 +1,122 @@
+/* 人別割当ペイン */
+
+.person-alloc-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  min-width: 40px;
+  padding: 0;
+}
+
+.person-alloc-toggle svg {
+  display: block;
+}
+
+.person-alloc-toggle[aria-pressed="true"] {
+  border-color: #1554a0;
+  background: var(--color-accent-bg);
+  color: #1554a0;
+}
+
+.gantt-demo[data-person-alloc="open"] .workspace-split {
+  grid-template-columns: minmax(0, 1fr) var(--person-alloc-width);
+}
+
+.gantt-demo[data-person-alloc="closed"] .person-alloc-pane {
+  display: none;
+}
+
+.person-alloc-pane {
+  position: sticky;
+  top: 12px;
+  min-width: 0;
+  min-height: 220px;
+  max-height: calc(100vh - 48px);
+  padding: 16px 16px 24px;
+  overflow: auto;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.person-alloc-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.person-alloc-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.person-alloc-project-plan {
+  margin: 0 0 12px;
+  color: #5a6a7a;
+  font-size: 14px;
+}
+
+.person-alloc-loading {
+  margin: 0;
+  color: #5a6a7a;
+  font-size: 14px;
+}
+
+.person-alloc-table-wrap {
+  overflow-x: auto;
+}
+
+.person-alloc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.person-alloc-table th,
+.person-alloc-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.person-alloc-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.person-alloc-table .col-person {
+  min-width: 88px;
+}
+
+.person-alloc-table input {
+  box-sizing: border-box;
+  width: 4.5em;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1px solid #afc1d6;
+  border-radius: 4px;
+  font: inherit;
+  text-align: right;
+}
+
+.person-alloc-stopped {
+  margin-left: 6px;
+  color: #5a6a7a;
+  font-weight: 400;
+}
+
+.person-alloc-foot {
+  margin: 12px 0 0;
+  color: #5a6a7a;
+  font-size: 13px;
+}
+
+#person-alloc-empty {
+  margin: 12px 0 0;
+}

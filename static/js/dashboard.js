@@ -55,6 +55,7 @@ function summarizeProject(project) {
   return {
     id: project.id,
     name: project.name,
+    closed: Boolean(project.closed),
     progress: weight ? Math.round(weighted / weight) : null,
     start: minStart,
     end: maxEnd,
@@ -80,6 +81,7 @@ function collectTodayItems(summaries) {
         projectId: summary.id,
         projectName: summary.name,
         name: task.name,
+        assignee: task.assignee || "",
         end: task.end,
         kind: overdue ? "overdue" : "today"
       });
@@ -300,9 +302,12 @@ function renderProjectSpan(summaries, today) {
 }
 
 function renderDashboard(payload) {
-  var summaries = (payload.projects || []).map(summarizeProject);
+  var all = (payload.projects || []).map(summarizeProject);
+  var summaries = all.filter(function (summary) {
+    return !summary.closed;
+  });
   dashTodayLabel.textContent = formatTodayLabel(localToday());
-  if (!summaries.length) {
+  if (!all.length) {
     dashEmpty.hidden = false;
     dashContent.hidden = true;
     return;
@@ -362,6 +367,7 @@ function renderDashboard(payload) {
         '<div class="today-row">' +
         '<span class="badge ' + kindClass + '">' + kindLabel + "</span>" +
         '<span class="name">' + escapeHtml(item.name) + "</span>" +
+        (item.assignee ? '<span class="assignee">' + escapeHtml(item.assignee) + "</span>" : "") +
         '<span class="project">' + escapeHtml(item.projectName) + "</span>" +
         "</div></a>";
       todayList.appendChild(li);
@@ -454,7 +460,13 @@ function renderDashEffort(data, year, month) {
       daysOff.push(item);
     });
   });
-  var capacity = dashWorkdayCount(year, month, data.holidays || {}, daysOff) * 7;
+  var people = (data.users || []).filter(function (user) {
+    return user.active !== false;
+  }).length;
+  if (!people) {
+    people = 1;
+  }
+  var capacity = dashWorkdayCount(year, month, data.holidays || {}, daysOff) * 7 * people;
   hoursEl.textContent = String(Number(hours)) + " H";
   capEl.textContent = String(Number(capacity)) + " H";
 }

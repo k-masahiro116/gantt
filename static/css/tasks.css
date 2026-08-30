@@ -39,6 +39,11 @@ tr.is-selected {
   background: #eef5ff;
 }
 
+.task-board .task-color-dot {
+  display: inline-block;
+  vertical-align: middle;
+}
+
 tr.is-spacer {
   color: var(--color-muted);
   background: #fafbfc;

@@ -1,18 +1,24 @@
-<main id="page-gantt" class="page-shell gantt-demo" data-workspace-view="gantt" data-timeline="closed" hidden>
+<main id="page-gantt" class="page-shell gantt-demo" data-workspace-view="gantt" data-timeline="closed" data-person-alloc="closed" hidden>
   <header class="app-bar">
-    <nav class="breadcrumb" aria-label="パンくず">
-      <div class="breadcrumb-path">
-        <a href="/" data-nav>ダッシュボード</a>
-        <span class="breadcrumb-sep" aria-hidden="true">/</span>
-        <span id="gantt-project-name">プロジェクト管理</span>
-      </div>
+    <nav class="app-nav" aria-label="画面">
+      {% with nav_page="gantt" %}{% include "app-nav-tabs.html" %}{% endwith %}
       <div class="app-bar-actions">
+        <button type="button" class="person-alloc-toggle" id="person-alloc-toggle" aria-label="人別割当" aria-pressed="false" aria-expanded="false" aria-controls="person-alloc-pane">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="5" r="2.25"/>
+            <path d="M3.5 13.25c.5-2.5 2.2-3.75 4.5-3.75s4 1.25 4.5 3.75"/>
+          </svg>
+        </button>
         <button type="button" class="timeline-toggle" id="timeline-toggle" aria-label="タイムライン" aria-pressed="false" aria-expanded="false" aria-controls="timeline-pane">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
             <circle cx="8" cy="8" r="6"/>
             <path d="M8 5v3.5L10.5 11"/>
           </svg>
         </button>
+        <div class="app-bar-account">
+          <span class="account-name">{{ current_user.name }}</span>
+          <a href="/logout">ログアウト</a>
+        </div>
       </div>
     </nav>
   </header>
@@ -21,11 +27,14 @@
   <div class="project-bar">
     <label class="project-select-label" for="project-select">プロジェクト</label>
     <select id="project-select"></select>
+    <button type="button" id="project-list-btn">一覧</button>
     <button type="button" id="add-project-btn">追加</button>
     <div class="project-menu">
       <button type="button" id="project-menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="プロジェクトの操作">…</button>
       <div class="project-menu-panel" id="project-menu-panel" hidden>
         <button type="button" id="rename-project-btn">名前を変更</button>
+        <button type="button" id="duplicate-project-btn">複製</button>
+        <button type="button" id="export-csv-btn">CSVを書き出す</button>
         <button type="button" id="delete-project-btn" class="is-danger">削除</button>
       </div>
     </div>
@@ -37,6 +46,7 @@
         <button type="button" data-workspace-view="gantt" aria-pressed="true">ガント</button>
         <button type="button" data-workspace-view="calendar" aria-pressed="false">カレンダー</button>
         <button type="button" data-workspace-view="tasks" aria-pressed="false">タスク</button>
+        <button type="button" data-workspace-view="effort" aria-pressed="false">工数</button>
       </div>
       <div class="view-controls" id="gantt-mode-controls" aria-label="表示単位を切り替える">
         <button type="button" data-view-mode="Day" aria-pressed="false">日</button>
@@ -53,8 +63,10 @@
       {% include "gantt.html" %}
       {% include "calendar.html" %}
       {% include "tasks.html" %}
+      {% include "project-hours.html" %}
     </div>
     {% include "timeline.html" %}
+    {% include "person-alloc.html" %}
   </div>
   <div class="status-row">
     <button type="button" id="undo-btn" hidden>元に戻す</button>

@@ -7,6 +7,9 @@ function loadTasks(message, options) {
     daysOff = [];
     renderTable();
     renderWorkspace(options);
+    if (typeof maybeRefreshPersonAlloc === "function") {
+      maybeRefreshPersonAlloc();
+    }
     chartElement.setAttribute("aria-busy", "false");
     loadingElement.hidden = true;
     if (message) {
@@ -36,6 +39,9 @@ function loadTasks(message, options) {
     }
     renderTable();
     renderWorkspace(options);
+    if (typeof maybeRefreshPersonAlloc === "function") {
+      maybeRefreshPersonAlloc();
+    }
     chartElement.setAttribute("aria-busy", "false");
     loadingElement.hidden = true;
     if (message) {

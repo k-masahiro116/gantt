@@ -32,6 +32,8 @@ function renderTable() {
     var downDisabled = index === tasks.length - 1 ? " disabled" : "";
     row.innerHTML =
       "<td>" + escapeHtml(task.name) + overdueMark + "</td>" +
+      '<td><span class="task-color-dot" style="background:' + escapeHtml(taskColorMeta(task.color).swatch) + '" title="' + escapeHtml(taskColorMeta(task.color).label) + '"></span></td>' +
+      "<td>" + escapeHtml(task.assignee || "") + "</td>" +
       "<td>" + escapeHtml(task.start) + "</td>" +
       "<td>" + escapeHtml(task.end) + "</td>" +
       "<td>" + statusBadgeHtml(task) + "</td>" +

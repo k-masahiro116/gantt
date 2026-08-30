@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>案件一覧モック — インライン編集</title>
+  <style>
+    :root {
+      --color-accent: #2b7fe8;
+      --color-accent-dark: #1554a0;
+      --color-accent-bg: #ebf3fd;
+      --color-text: #1a2332;
+      --color-border: #d0d7e0;
+      --color-bg: #f4f6f9;
+      --color-muted: #9aa5b4;
+      --page-gutter: 32px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--color-text);
+      font-family: sans-serif;
+      background: var(--color-bg);
+    }
+
+    .mock-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px 24px;
+      padding: 12px var(--page-gutter);
+      background: #1a2332;
+      color: #ffffff;
+      font-size: 13px;
+    }
+
+    .mock-tools button {
+      min-height: 32px;
+      padding: 4px 12px;
+      border: 1px solid #4a5568;
+      border-radius: 6px;
+      background: transparent;
+      color: #ffffff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mock-tools button[aria-pressed="true"] {
+      border-color: #ffffff;
+      background: #ffffff;
+      color: #1a2332;
+    }
+
+    .mock-tools label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .page-shell {
+      margin: 0;
+      padding: 24px var(--page-gutter) 48px;
+    }
+
+    .app-bar {
+      margin-bottom: 8px;
+    }
+
+    .app-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0;
+      min-height: 48px;
+      padding-top: 6px;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .app-nav-tabs {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .app-nav-tabs a {
+      position: relative;
+      z-index: 0;
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      margin-bottom: -1px;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      border-bottom: 0;
+      border-radius: 8px 8px 0 0;
+      color: var(--color-muted);
+      font-size: 16px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .app-nav-tabs a[aria-current="page"] {
+      z-index: 1;
+      color: var(--color-text);
+      background: var(--color-bg);
+      border-color: var(--color-border);
+      transform: translateY(-3px);
+      padding-bottom: 11px;
+    }
+
+    .app-bar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 4px;
+    }
+
+    .app-bar-account {
+      display: inline-flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .account-name {
+      font-weight: 700;
+    }
+
+    .app-bar-account a {
+      color: var(--color-accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .ghost-btn {
+      box-sizing: border-box;
+      min-height: 40px;
+      padding: 8px 16px;
+      border: 1px solid #afc1d6;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #24486f;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .page-status {
+      min-height: 1.5em;
+      margin: 0 0 16px;
+      color: #24486f;
+    }
+
+    .project-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 8px;
+    }
+
+    .project-select-label {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #24486f;
+    }
+
+    .project-bar select {
+      box-sizing: border-box;
+      min-height: 40px;
+      min-width: 220px;
+      padding: 8px 10px;
+      border: 1px solid #afc1d6;
+      border-radius: 6px;
+      background: #ffffff;
+      font: inherit;
+    }
+
+    .list-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 16px;
+    }
+
+    .list-head h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .list-meta {
+      margin: 0 0 12px;
+      color: #5a6a7a;
+      font-size: 14px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 16px;
+    }
+
+    .view-controls {
+      display: flex;
+      margin: 0 0 16px;
+    }
+
+    .view-controls button {
+      min-height: 40px;
+      padding: 8px 16px;
+      border: 1px solid #afc1d6;
+      background: #ffffff;
+      color: #24486f;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .view-controls button + button {
+      border-left: 0;
+    }
+
+    .view-controls button:first-child {
+      border-radius: 6px 0 0 6px;
+    }
+
+    .view-controls button:last-child {
+      border-radius: 0 6px 6px 0;
+    }
+
+    .view-controls button[aria-pressed="true"] {
+      border-color: var(--color-accent-dark);
+      background: #2b7fe8;
+      color: #ffffff;
+    }
+
+    .add-task-btn {
+      border-color: var(--color-accent-dark);
+      background: #2b7fe8;
+      color: #ffffff;
+    }
+
+    .board {
+      min-height: 160px;
+      padding: 20px;
+      background: #ffffff;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      color: #5a6a7a;
+    }
+
+    .tbl-scroll {
+      overflow: auto;
+      background: #fff;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+    }
+
+    .tbl-scroll.is-cal-open {
+      overflow: visible;
+    }
+
+    .tbl {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .tbl th,
+    .tbl td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--color-border);
+      vertical-align: middle;
+    }
+
+    .tbl th {
+      font-size: 13px;
+      font-weight: 700;
+      color: #5a6a7a;
+    }
+
+    .tbl th.tbl-sortable {
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .tbl th.tbl-sortable:hover {
+      background: var(--color-accent-bg);
+    }
+
+    .tbl-sort-icon {
+      display: inline-block;
+      margin-left: 6px;
+      font-size: 11px;
+      opacity: 0.6;
+      vertical-align: middle;
+    }
+
+    .tbl-sort-icon.is-active {
+      opacity: 1;
+    }
+
+    .tbl-edit-hint {
+      margin-left: 6px;
+      font-size: 12px;
+      opacity: 0.7;
+    }
+
+    .tbl tr:last-child td {
+      border-bottom: none;
+    }
+
+    .tbl-cell-readonly {
+      cursor: default;
+    }
+
+    .tbl-date {
+      white-space: nowrap;
+    }
+
+    .tbl-id {
+      white-space: nowrap;
+    }
+
+    .tbl-unset {
+      color: #6b7280;
+    }
+
+    .tbl-cell-editable {
+      cursor: pointer;
+    }
+
+    .tbl-cell-editable:hover {
+      background: var(--color-accent-bg);
+    }
+
+    .tbl-cell-editable.is-editing {
+      padding: 0;
+      cursor: default;
+      background: #ffffff;
+      box-shadow: inset 0 0 0 2px var(--color-accent);
+    }
+
+    .tbl-cell-editable.is-editing:hover {
+      background: #ffffff;
+    }
+
+    .tbl-input,
+    .tbl-select {
+      display: block;
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 14px;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--color-text);
+      font: inherit;
+    }
+
+    .tbl-select {
+      cursor: pointer;
+    }
+
+    .dp-wrap {
+      position: relative;
+      display: block;
+    }
+
+    .dp-calendar {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      z-index: 200;
+      width: 270px;
+      padding: 12px;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      background: #ffffff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+    }
+
+    .dp-calendar.is-open {
+      display: block;
+    }
+
+    .dp-cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .dp-cal-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    .dp-nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid #afc1d6;
+      border-radius: 4px;
+      background: #ffffff;
+      color: #5a6a7a;
+      font: inherit;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .dp-nav-btn:hover {
+      background: var(--color-accent-bg);
+    }
+
+    .dp-weekdays,
+    .dp-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+    }
+
+    .dp-weekdays {
+      margin-bottom: 4px;
+    }
+
+    .dp-wd {
+      padding: 3px 0;
+      color: #9aa5b4;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .dp-wd--sun {
+      color: #e53e3e;
+    }
+
+    .dp-wd--sat {
+      color: var(--color-accent);
+    }
+
+    .dp-cal-grid {
+      gap: 2px;
+    }
+
+    .dp-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 32px;
+      border-radius: 4px;
+      color: var(--color-text);
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .dp-cell:hover {
+      background: var(--color-accent-bg);
+    }
+
+    .dp-cell--other-month {
+      color: #c5cad4;
+      cursor: default;
+    }
+
+    .dp-cell--other-month:hover {
+      background: transparent;
+    }
+
+    .dp-cell--sun {
+      color: #e53e3e;
+    }
+
+    .dp-cell--sat {
+      color: var(--color-accent);
+    }
+
+    .dp-cell--today:not(.dp-cell--selected) {
+      color: var(--color-accent);
+      font-weight: 700;
+    }
+
+    .dp-cell--selected {
+      background: var(--color-accent) !important;
+      color: #ffffff !important;
+      border-radius: 50%;
+      font-weight: 600;
+    }
+
+    .tbl-status {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .tbl-status[data-status="進行中"] {
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    .tbl-status[data-status="完了"] {
+      background: #d1fae5;
+      color: #065f46;
+    }
+
+    .row-done .tbl-cell-editable {
+      color: #6b7280;
+    }
+
+    .row-actions a {
+      color: var(--color-accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .tbl-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 14px;
+    }
+
+    .filter-label {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #24486f;
+    }
+
+    .filter-select {
+      box-sizing: border-box;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid #afc1d6;
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--color-text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .count-text {
+      font-size: 13px;
+      color: #5a6a7a;
+    }
+
+    .pager {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      margin: 16px 0 0;
+    }
+
+    .pager-btn {
+      box-sizing: border-box;
+      min-width: 40px;
+      min-height: 40px;
+      padding: 0 12px;
+      border: 1px solid #afc1d6;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #24486f;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pager-btn:hover:not(:disabled):not(.is-active) {
+      background: var(--color-accent-bg);
+    }
+
+    .pager-btn.is-active {
+      border-color: var(--color-accent-dark);
+      background: #2b7fe8;
+      color: #ffffff;
+    }
+
+    .pager-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .tbl-empty {
+      text-align: center;
+      color: #5a6a7a;
+      padding: 24px 14px;
+    }
+
+    .empty-note {
+      margin: 0;
+      padding: 16px;
+      color: #5a6a7a;
+      background: #ffffff;
+      border: 1px dashed var(--color-border);
+      border-radius: 8px;
+    }
+
+    .note {
+      margin: 0 0 12px;
+      color: #5a6a7a;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="mock-tools">
+    <strong>案件一覧モック</strong>
+    <span>本番のルートには載せていません。名前と状態はセルをクリックしてその場で直します。開始日と終了日はカレンダーから選びます。見出しをクリックして並べ替えます。状態の切替はドロップダウン、1画面は 10 件です。ダイアログは使いません。</span>
+    <div>
+      <button type="button" data-screen="list" aria-pressed="true">案件一覧</button>
+      <button type="button" data-screen="gantt" aria-pressed="false">1件の作業場</button>
+    </div>
+    <label>
+      <input type="checkbox" id="no-projects">
+      案件 0 件
+    </label>
+  </div>
+
+  <main class="page-shell">
+    <header class="app-bar">
+      <nav class="app-nav" aria-label="画面">
+        <div class="app-nav-tabs">
+          <a href="#dashboard">ダッシュボード</a>
+          <a href="#project" aria-current="page">プロジェクト管理</a>
+          <a href="#effort">工数管理</a>
+          <a href="#users">ユーザー</a>
+        </div>
+        <div class="app-bar-actions" id="app-bar-actions"></div>
+      </nav>
+    </header>
+    <p class="page-status" id="status" role="status"></p>
+    <div id="body"></div>
+  </main>
+
+  <script>
+    var screen = "list";
+    var filter = "";
+    var currentPage = 1;
+    var PAGE_SIZE = 10;
+    var currentSort = { key: null, asc: true };
+    var noProjects = false;
+    var openId = 1;
+    var STATUS_OPTS = ["進行中", "完了"];
+    var projects = [
+      { id: 1, name: "サイト公開", done: false, start: "2026-04-01", end: "2026-09-30" },
+      { id: 2, name: "社内ポータル改修", done: false, start: "2026-06-01", end: "2026-10-31" },
+      { id: 3, name: "採用サイト", done: false, start: "2026-05-12", end: "2026-08-21" },
+      { id: 4, name: "店舗予約", done: false, start: "2026-07-01", end: "2026-12-15" },
+      { id: 5, name: "請求システムの移行", done: false, start: "2026-03-02", end: "2026-11-27" },
+      { id: 6, name: "在庫連携", done: false, start: "2026-08-03", end: "2026-09-18" },
+      { id: 7, name: "会員マイページ", done: false, start: "2026-04-14", end: "2026-07-31" },
+      { id: 8, name: "キャンペーンLP", done: false, start: "2026-08-10", end: "2026-08-28" },
+      { id: 9, name: "問い合わせフォーム", done: false, start: "", end: "" },
+      { id: 10, name: "社内Wiki", done: true, start: "2025-11-04", end: "2026-02-27" },
+      { id: 11, name: "展示会サイト", done: true, start: "2026-01-06", end: "2026-03-20" },
+      { id: 12, name: "ブランドサイト刷新", done: false, start: "2026-02-02", end: "2026-12-25" },
+      { id: 13, name: "英語サイト", done: false, start: "2026-09-01", end: "2027-01-15" },
+      { id: 14, name: "採用管理", done: true, start: "2025-09-01", end: "2026-01-30" },
+      { id: 15, name: "勤怠の見える化", done: true, start: "2025-10-01", end: "2026-04-10" },
+      { id: 16, name: "顧客ポータル", done: false, start: "", end: "" },
+      { id: 17, name: "2025年度リニューアル", done: true, start: "2025-04-01", end: "2026-03-31" },
+      { id: 18, name: "パートナー向け資料", done: true, start: "2026-01-08", end: "2026-02-13" },
+      { id: 19, name: "社内申請フロー", done: false, start: "2026-08-17", end: "2026-11-06" },
+      { id: 20, name: "倉庫システム", done: false, start: "2026-05-07", end: "2026-10-02" },
+      { id: 21, name: "店舗アプリ", done: true, start: "2025-12-01", end: "2026-06-30" },
+      { id: 22, name: "API 基盤", done: false, start: "2026-03-16", end: "2026-08-14" },
+      { id: 23, name: "監査対応", done: true, start: "2026-02-02", end: "2026-03-31" },
+      { id: 24, name: "オンボーディング", done: false, start: "", end: "" }
+    ];
+
+    function sameId(a, b) {
+      return String(a) === String(b);
+    }
+
+    function currentProject() {
+      return projects.find(function (project) {
+        return sameId(project.id, openId);
+      }) || projects[0];
+    }
+
+    function statusLabel(project) {
+      return project.done ? "完了" : "進行中";
+    }
+
+    function sortValue(project, key) {
+      if (key === "status") {
+        return statusLabel(project);
+      }
+      if (key === "id") {
+        return project.id;
+      }
+      if (key === "name") {
+        return project.name;
+      }
+      if (key === "start" || key === "end") {
+        return project[key] || "";
+      }
+      return "";
+    }
+
+    function sortRows(rows, key, asc) {
+      return rows.slice().sort(function (a, b) {
+        var va = sortValue(a, key);
+        var vb = sortValue(b, key);
+        if (typeof va === "number" && typeof vb === "number") {
+          return asc ? va - vb : vb - va;
+        }
+        var sa = String(va != null ? va : "");
+        var sb = String(vb != null ? vb : "");
+        return asc ? sa.localeCompare(sb, "ja") : sb.localeCompare(sa, "ja");
+      });
+    }
+
+    function filteredProjects() {
+      var rows = projects.filter(function (project) {
+        if (filter === "進行中") {
+          return !project.done;
+        }
+        if (filter === "完了") {
+          return project.done;
+        }
+        return true;
+      });
+      if (!currentSort.key) {
+        return rows;
+      }
+      return sortRows(rows, currentSort.key, currentSort.asc);
+    }
+
+    function sortIconHtml(key) {
+      var active = currentSort.key === key;
+      var icon = active ? (currentSort.asc ? "▲" : "▼") : "↕";
+      return (
+        '<span class="tbl-sort-icon' + (active ? " is-active" : "") + '" aria-hidden="true">' +
+          icon +
+        "</span>"
+      );
+    }
+
+    function sortAria(key) {
+      if (currentSort.key !== key) {
+        return "none";
+      }
+      return currentSort.asc ? "ascending" : "descending";
+    }
+
+    function sortTh(key, label, extra) {
+      return (
+        '<th class="tbl-sortable" data-sort="' + key + '" scope="col" ' +
+          'aria-sort="' + sortAria(key) + '" title="クリックして並べ替え">' +
+          label + (extra || "") + sortIconHtml(key) +
+        "</th>"
+      );
+    }
+
+    function totalPagesFor(rows) {
+      return Math.ceil(rows.length / PAGE_SIZE);
+    }
+
+    function clampPage(rows) {
+      var totalPages = totalPagesFor(rows);
+      if (totalPages === 0) {
+        currentPage = 1;
+        return;
+      }
+      if (currentPage > totalPages) {
+        currentPage = totalPages;
+      }
+      if (currentPage < 1) {
+        currentPage = 1;
+      }
+    }
+
+    function accountHtml() {
+      return (
+        '<div class="app-bar-account">' +
+          '<span class="account-name">Alice</span>' +
+          '<a href="#logout">ログアウト</a>' +
+        "</div>"
+      );
+    }
+
+    function clockSvg() {
+      return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.5L10.5 11"/></svg>';
+    }
+
+    function formatProjectDate(value) {
+      var text = String(value || "").trim();
+      return text || "未設定";
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function isValidDate(year, month, day) {
+      if (year < 1900 || year > 2100) {
+        return false;
+      }
+      var dt = new Date(year, month - 1, day);
+      return dt.getFullYear() === year && dt.getMonth() === month - 1 && dt.getDate() === day;
+    }
+
+    function isoFromParts(year, month, day) {
+      return year + "-" + pad2(month) + "-" + pad2(day);
+    }
+
+    function parseIsoDate(value) {
+      var match = String(value || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!match) {
+        return null;
+      }
+      var year = parseInt(match[1], 10);
+      var month = parseInt(match[2], 10);
+      var day = parseInt(match[3], 10);
+      if (!isValidDate(year, month, day)) {
+        return null;
+      }
+      return { year: year, month: month, day: day };
+    }
+
+    function renderDateCell(td, value) {
+      var text = formatProjectDate(value);
+      td.textContent = text;
+      td.classList.toggle("tbl-unset", text === "未設定");
+    }
+
+    function renderNameCell(td, project) {
+      td.textContent = project.name;
+    }
+
+    function renderStatusCell(td, project) {
+      td.textContent = "";
+      var span = document.createElement("span");
+      span.className = "tbl-status";
+      span.setAttribute("data-status", statusLabel(project));
+      span.textContent = statusLabel(project);
+      td.appendChild(span);
+    }
+
+    function makeDateEditable(td, project, col) {
+      if (td.classList.contains("is-editing")) {
+        return;
+      }
+      td.classList.add("is-editing");
+      td.classList.remove("tbl-unset");
+      td.textContent = "";
+      var wrap = document.getElementById("js-wrap");
+      if (wrap) {
+        wrap.classList.add("is-cal-open");
+      }
+      var committed = false;
+      var today = new Date();
+      var parsed = parseIsoDate(project[col]);
+      var viewYear = parsed ? parsed.year : today.getFullYear();
+      var viewMonth = parsed ? parsed.month : today.getMonth() + 1;
+      var selected = parsed ? isoFromParts(parsed.year, parsed.month, parsed.day) : "";
+
+      var dpWrap = document.createElement("div");
+      dpWrap.className = "dp-wrap";
+      var cal = document.createElement("div");
+      cal.className = "dp-calendar is-open";
+      cal.setAttribute("role", "dialog");
+      cal.setAttribute("aria-label", col === "start" ? "開始日" : "終了日");
+      var header = document.createElement("div");
+      header.className = "dp-cal-header";
+      var prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "dp-nav-btn";
+      prevBtn.setAttribute("aria-label", "前の月");
+      prevBtn.innerHTML = "&#8249;";
+      var title = document.createElement("span");
+      title.className = "dp-cal-title";
+      var nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "dp-nav-btn";
+      nextBtn.setAttribute("aria-label", "次の月");
+      nextBtn.innerHTML = "&#8250;";
+      header.appendChild(prevBtn);
+      header.appendChild(title);
+      header.appendChild(nextBtn);
+      var weekdays = document.createElement("div");
+      weekdays.className = "dp-weekdays";
+      ["日", "月", "火", "水", "木", "金", "土"].forEach(function (label, index) {
+        var wd = document.createElement("span");
+        wd.className = "dp-wd" + (index === 0 ? " dp-wd--sun" : index === 6 ? " dp-wd--sat" : "");
+        wd.textContent = label;
+        weekdays.appendChild(wd);
+      });
+      var grid = document.createElement("div");
+      grid.className = "dp-cal-grid";
+      cal.appendChild(header);
+      cal.appendChild(weekdays);
+      cal.appendChild(grid);
+      dpWrap.appendChild(cal);
+      td.appendChild(dpWrap);
+
+      function renderGrid() {
+        title.textContent = viewYear + "年" + viewMonth + "月";
+        grid.textContent = "";
+        var firstDay = new Date(viewYear, viewMonth - 1, 1).getDay();
+        var lastDate = new Date(viewYear, viewMonth, 0).getDate();
+        var prevLast = new Date(viewYear, viewMonth - 1, 0).getDate();
+        var totalCells = Math.ceil((firstDay + lastDate) / 7) * 7;
+        var i;
+        for (i = 0; i < totalCells; i += 1) {
+          var day;
+          var year;
+          var month;
+          var isOther = false;
+          if (i < firstDay) {
+            month = viewMonth === 1 ? 12 : viewMonth - 1;
+            year = viewMonth === 1 ? viewYear - 1 : viewYear;
+            day = prevLast - firstDay + i + 1;
+            isOther = true;
+          } else if (i >= firstDay + lastDate) {
+            month = viewMonth === 12 ? 1 : viewMonth + 1;
+            year = viewMonth === 12 ? viewYear + 1 : viewYear;
+            day = i - firstDay - lastDate + 1;
+            isOther = true;
+          } else {
+            day = i - firstDay + 1;
+            year = viewYear;
+            month = viewMonth;
+          }
+          var iso = isoFromParts(year, month, day);
+          var cell = document.createElement("span");
+          var cls = ["dp-cell"];
+          var dow = i % 7;
+          if (isOther) {
+            cls.push("dp-cell--other-month");
+          } else {
+            if (dow === 0) {
+              cls.push("dp-cell--sun");
+            }
+            if (dow === 6) {
+              cls.push("dp-cell--sat");
+            }
+            if (
+              year === today.getFullYear() &&
+              month === today.getMonth() + 1 &&
+              day === today.getDate()
+            ) {
+              cls.push("dp-cell--today");
+            }
+            if (selected === iso) {
+              cls.push("dp-cell--selected");
+            }
+          }
+          cell.className = cls.join(" ");
+          cell.textContent = String(day);
+          if (isOther) {
+            cell.setAttribute("data-other", "true");
+          } else {
+            cell.setAttribute("data-date", iso);
+          }
+          grid.appendChild(cell);
+        }
+      }
+
+      function finish() {
+        td.classList.remove("is-editing");
+        if (wrap) {
+          wrap.classList.remove("is-cal-open");
+        }
+        document.removeEventListener("click", onDocClick);
+        document.removeEventListener("keydown", onKeyDown);
+        renderDateCell(td, project[col]);
+      }
+
+      function confirmDate(iso) {
+        if (committed) {
+          return;
+        }
+        committed = true;
+        if (wrap) {
+          wrap.classList.remove("is-cal-open");
+        }
+        document.removeEventListener("click", onDocClick);
+        document.removeEventListener("keydown", onKeyDown);
+        var otherKey = col === "start" ? "end" : "start";
+        var cleared = false;
+        if (project[col] === iso) {
+          td.classList.remove("is-editing");
+          renderDateCell(td, project[col]);
+          return;
+        }
+        project[col] = iso;
+        if (iso && project.start && project.end && project.start > project.end) {
+          project[otherKey] = "";
+          cleared = true;
+        }
+        var label = col === "start" ? "開始日" : "終了日";
+        var message = iso ? label + "を更新しました。" : label + "を未設定にしました。";
+        if (cleared) {
+          message += (otherKey === "end" ? "終了日" : "開始日") + "を未設定にしました。";
+        }
+        render(message);
+      }
+
+      function cancelEdit() {
+        if (committed) {
+          return;
+        }
+        committed = true;
+        finish();
+      }
+
+      function onDocClick(event) {
+        if (event.target.closest(".dp-wrap")) {
+          return;
+        }
+        cancelEdit();
+      }
+
+      function onKeyDown(event) {
+        if (event.key === "Escape") {
+          cancelEdit();
+        }
+      }
+
+      prevBtn.addEventListener("click", function (event) {
+        event.preventDefault();
+        viewMonth -= 1;
+        if (viewMonth < 1) {
+          viewMonth = 12;
+          viewYear -= 1;
+        }
+        renderGrid();
+      });
+      nextBtn.addEventListener("click", function (event) {
+        event.preventDefault();
+        viewMonth += 1;
+        if (viewMonth > 12) {
+          viewMonth = 1;
+          viewYear += 1;
+        }
+        renderGrid();
+      });
+      grid.addEventListener("click", function (event) {
+        var cell = event.target.closest(".dp-cell");
+        if (!cell || cell.getAttribute("data-other")) {
+          return;
+        }
+        confirmDate(cell.getAttribute("data-date"));
+      });
+      renderGrid();
+      window.setTimeout(function () {
+        document.addEventListener("click", onDocClick);
+        document.addEventListener("keydown", onKeyDown);
+      }, 0);
+    }
+
+    function makeEditable(td, project, col) {
+      if (col === "start" || col === "end") {
+        makeDateEditable(td, project, col);
+        return;
+      }
+      if (td.classList.contains("is-editing")) {
+        return;
+      }
+      td.classList.add("is-editing");
+      td.textContent = "";
+      var committed = false;
+      var input;
+      if (col === "status") {
+        input = document.createElement("select");
+        input.className = "tbl-select";
+        STATUS_OPTS.forEach(function (opt) {
+          var option = document.createElement("option");
+          option.value = opt;
+          option.textContent = opt;
+          if (opt === statusLabel(project)) {
+            option.selected = true;
+          }
+          input.appendChild(option);
+        });
+      } else {
+        input = document.createElement("input");
+        input.type = "text";
+        input.className = "tbl-input";
+        input.maxLength = 80;
+        input.value = project.name;
+      }
+      td.appendChild(input);
+      input.focus();
+      if (input.tagName === "INPUT") {
+        input.select();
+      }
+
+      function finish() {
+        td.classList.remove("is-editing");
+        if (col === "status") {
+          renderStatusCell(td, project);
+        } else {
+          renderNameCell(td, project);
+        }
+      }
+
+      function confirmEdit() {
+        if (committed) {
+          return;
+        }
+        committed = true;
+        if (col === "status") {
+          var nextDone = input.value === "完了";
+          if (project.done === nextDone) {
+            finish();
+            return;
+          }
+          project.done = nextDone;
+          render(nextDone ? "完了にしました。" : "進行中に戻しました。");
+          return;
+        }
+        var name = input.value.trim();
+        if (!name) {
+          finish();
+          document.getElementById("status").textContent = "名前を空にはできません。";
+          return;
+        }
+        if (name === project.name) {
+          finish();
+          return;
+        }
+        project.name = name;
+        render("名前を更新しました。");
+      }
+
+      function cancelEdit() {
+        if (committed) {
+          return;
+        }
+        committed = true;
+        finish();
+      }
+
+      input.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === "Tab") {
+          event.preventDefault();
+          confirmEdit();
+        } else if (event.key === "Escape") {
+          cancelEdit();
+        }
+      });
+      if (col === "status") {
+        input.addEventListener("change", confirmEdit);
+      }
+      input.addEventListener("blur", confirmEdit);
+    }
+
+    function fillPager(rows) {
+      var pager = document.getElementById("js-pager");
+      var countEl = document.getElementById("js-count");
+      if (!pager) {
+        return;
+      }
+      var totalPages = totalPagesFor(rows);
+      if (countEl) {
+        countEl.textContent = rows.length + "件 / " + (totalPages || 0) + "ページ";
+      }
+      pager.textContent = "";
+      if (totalPages === 0) {
+        return;
+      }
+      var prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "pager-btn";
+      prevBtn.textContent = "前へ";
+      prevBtn.disabled = currentPage === 1;
+      prevBtn.addEventListener("click", function () {
+        currentPage -= 1;
+        render();
+      });
+      pager.appendChild(prevBtn);
+      var i;
+      for (i = 1; i <= totalPages; i += 1) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pager-btn" + (i === currentPage ? " is-active" : "");
+        btn.textContent = String(i);
+        btn.dataset.page = String(i);
+        if (i === currentPage) {
+          btn.setAttribute("aria-current", "page");
+        }
+        btn.addEventListener("click", function () {
+          currentPage = parseInt(this.dataset.page, 10);
+          render();
+        });
+        pager.appendChild(btn);
+      }
+      var nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "pager-btn";
+      nextBtn.textContent = "次へ";
+      nextBtn.disabled = currentPage === totalPages;
+      nextBtn.addEventListener("click", function () {
+        currentPage += 1;
+        render();
+      });
+      pager.appendChild(nextBtn);
+    }
+
+    function fillListTable() {
+      var tbody = document.getElementById("js-tbody");
+      if (!tbody) {
+        return;
+      }
+      tbody.textContent = "";
+      var rows = filteredProjects();
+      clampPage(rows);
+      fillPager(rows);
+      if (!rows.length) {
+        var emptyTr = document.createElement("tr");
+        var emptyTd = document.createElement("td");
+        emptyTd.colSpan = 6;
+        emptyTd.className = "tbl-empty";
+        emptyTd.textContent = "該当する案件はありません。";
+        emptyTr.appendChild(emptyTd);
+        tbody.appendChild(emptyTr);
+        return;
+      }
+      var start = (currentPage - 1) * PAGE_SIZE;
+      var pageRows = rows.slice(start, start + PAGE_SIZE);
+      pageRows.forEach(function (project) {
+        var tr = document.createElement("tr");
+        if (project.done) {
+          tr.className = "row-done";
+        }
+        var idTd = document.createElement("td");
+        idTd.className = "tbl-cell-readonly tbl-id";
+        idTd.textContent = project.id;
+        var nameTd = document.createElement("td");
+        nameTd.className = "tbl-cell-editable";
+        nameTd.setAttribute("title", "クリックして編集");
+        nameTd.setAttribute("data-project-id", project.id);
+        nameTd.setAttribute("data-col", "name");
+        renderNameCell(nameTd, project);
+        var startTd = document.createElement("td");
+        startTd.className = "tbl-cell-editable tbl-date";
+        startTd.setAttribute("title", "クリックして編集");
+        startTd.setAttribute("data-project-id", project.id);
+        startTd.setAttribute("data-col", "start");
+        renderDateCell(startTd, project.start);
+        var endTd = document.createElement("td");
+        endTd.className = "tbl-cell-editable tbl-date";
+        endTd.setAttribute("title", "クリックして編集");
+        endTd.setAttribute("data-project-id", project.id);
+        endTd.setAttribute("data-col", "end");
+        renderDateCell(endTd, project.end);
+        var statusTd = document.createElement("td");
+        statusTd.className = "tbl-cell-editable";
+        statusTd.setAttribute("title", "クリックして編集");
+        statusTd.setAttribute("data-project-id", project.id);
+        statusTd.setAttribute("data-col", "status");
+        renderStatusCell(statusTd, project);
+        var actionTd = document.createElement("td");
+        actionTd.className = "tbl-cell-readonly row-actions";
+        var open = document.createElement("a");
+        open.href = "#open";
+        open.setAttribute("data-open", project.id);
+        open.textContent = "開く";
+        actionTd.appendChild(open);
+        tr.appendChild(idTd);
+        tr.appendChild(nameTd);
+        tr.appendChild(startTd);
+        tr.appendChild(endTd);
+        tr.appendChild(statusTd);
+        tr.appendChild(actionTd);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function listBody() {
+      if (noProjects) {
+        return (
+          '<div class="list-head">' +
+            "<h1>案件一覧</h1>" +
+            '<button type="button" class="ghost-btn" data-add>追加</button>' +
+          "</div>" +
+          '<p class="empty-note">プロジェクトがありません。追加は上の「追加」です。</p>'
+        );
+      }
+      return (
+        '<div class="list-head">' +
+          "<h1>案件一覧</h1>" +
+          '<button type="button" class="ghost-btn" data-add>追加</button>' +
+        "</div>" +
+        '<div class="tbl-toolbar">' +
+          '<label class="filter-label" for="js-filter">状態</label>' +
+          '<select id="js-filter" class="filter-select">' +
+            '<option value="">すべて</option>' +
+            '<option value="進行中">進行中</option>' +
+            '<option value="完了">完了</option>' +
+          "</select>" +
+          '<span class="count-text" id="js-count"></span>' +
+        "</div>" +
+        '<p class="list-meta">見出しをクリックして並べ替えます。✎ の列をクリックしてその場で直します。開始日と終了日はカレンダーから選びます。無いときは未設定です。ID は見るだけです。1画面は 10 件です。開くはリンクです。</p>' +
+        '<div class="tbl-scroll" id="js-wrap">' +
+          '<table class="tbl">' +
+            "<thead><tr>" +
+              sortTh("id", "ID") +
+              sortTh("name", "名前", '<span class="tbl-edit-hint">✎</span>') +
+              sortTh("start", "開始日", '<span class="tbl-edit-hint">✎</span>') +
+              sortTh("end", "終了日", '<span class="tbl-edit-hint">✎</span>') +
+              sortTh("status", "状態", '<span class="tbl-edit-hint">✎</span>') +
+              '<th scope="col">操作</th>' +
+            "</tr></thead>" +
+            '<tbody id="js-tbody"></tbody>' +
+          "</table>" +
+        "</div>" +
+        '<nav class="pager" id="js-pager" aria-label="ページ移動"></nav>'
+      );
+    }
+
+    function ganttBody() {
+      var project = currentProject();
+      var options = projects.map(function (item) {
+        var label = item.done ? item.name + "（完了）" : item.name;
+        var selected = item.id === project.id ? " selected" : "";
+        return '<option value="' + item.id + '"' + selected + ">" + label + "</option>";
+      }).join("");
+      return (
+        '<div class="project-bar">' +
+          '<label class="project-select-label" for="mock-select">プロジェクト</label>' +
+          '<select id="mock-select">' + options + "</select>" +
+          '<button type="button" class="ghost-btn" data-screen="list">案件一覧</button>' +
+          '<button type="button" class="ghost-btn" data-add>追加</button>' +
+          '<button type="button" class="ghost-btn" aria-label="プロジェクトの操作">…</button>' +
+        "</div>" +
+        '<div class="toolbar">' +
+          '<div class="view-controls" aria-label="画面を切り替える" style="margin:0">' +
+            '<button type="button" aria-pressed="true">ガント</button>' +
+            '<button type="button" aria-pressed="false">カレンダー</button>' +
+            '<button type="button" aria-pressed="false">タスク</button>' +
+          "</div>" +
+          '<button type="button" class="ghost-btn add-task-btn">タスクを追加</button>' +
+        "</div>" +
+        '<p class="note">いま開いているのは「' + project.name + '」です。名前・完了・開始日・終了日は案件一覧のセルで直します。ダイアログは出しません。</p>' +
+        '<div class="board">ガントのボード（ダミー）</div>'
+      );
+    }
+
+    function render(message) {
+      document.getElementById("app-bar-actions").innerHTML =
+        screen === "gantt"
+          ? '<button type="button" class="ghost-btn">人別割当</button>' +
+            '<button type="button" class="ghost-btn" aria-label="タイムライン">' + clockSvg() + "</button>" +
+            accountHtml()
+          : accountHtml();
+      document.getElementById("status").textContent = message || "";
+      document.getElementById("body").innerHTML = noProjects && screen === "gantt"
+        ? '<p class="empty-note">プロジェクトがありません。案件一覧の「追加」から足します。</p>'
+        : (screen === "list" ? listBody() : ganttBody());
+      if (screen === "list" && !noProjects) {
+        fillListTable();
+        var filterEl = document.getElementById("js-filter");
+        if (filterEl) {
+          filterEl.value = filter;
+        }
+      }
+      document.querySelectorAll(".mock-tools [data-screen]").forEach(function (button) {
+        button.setAttribute("aria-pressed", String(button.dataset.screen === screen));
+      });
+    }
+
+    document.querySelector(".mock-tools").addEventListener("click", function (event) {
+      var button = event.target.closest("[data-screen]");
+      if (!button) {
+        return;
+      }
+      screen = button.dataset.screen;
+      render();
+    });
+
+    document.getElementById("no-projects").addEventListener("change", function (event) {
+      noProjects = event.target.checked;
+      if (noProjects) {
+        screen = "list";
+      }
+      render();
+    });
+
+    document.getElementById("body").addEventListener("click", function (event) {
+      var screenBtn = event.target.closest("[data-screen]");
+      if (screenBtn) {
+        screen = screenBtn.dataset.screen;
+        render();
+        return;
+      }
+      var add = event.target.closest("[data-add]");
+      if (add) {
+        render("本番では追加モーダルが開きます。名前と状態は表のセルで直します。");
+        return;
+      }
+      var open = event.target.closest("[data-open]");
+      if (open) {
+        openId = open.dataset.open;
+        screen = "gantt";
+        render("「" + currentProject().name + "」を開きました。");
+        return;
+      }
+      var sortThEl = event.target.closest("th[data-sort]");
+      if (sortThEl) {
+        var key = sortThEl.getAttribute("data-sort");
+        if (currentSort.key === key) {
+          currentSort.asc = !currentSort.asc;
+        } else {
+          currentSort.key = key;
+          currentSort.asc = true;
+        }
+        currentPage = 1;
+        render();
+        return;
+      }
+      var td = event.target.closest("td.tbl-cell-editable");
+      if (!td || td.classList.contains("is-editing")) {
+        return;
+      }
+      var project = projects.find(function (item) {
+        return sameId(item.id, td.getAttribute("data-project-id"));
+      });
+      if (project) {
+        makeEditable(td, project, td.getAttribute("data-col"));
+      }
+    });
+
+    document.getElementById("body").addEventListener("change", function (event) {
+      if (event.target.id === "js-filter") {
+        filter = event.target.value;
+        currentPage = 1;
+        render();
+        return;
+      }
+      if (event.target.id !== "mock-select") {
+        return;
+      }
+      openId = event.target.value;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

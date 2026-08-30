@@ -1,11 +1,12 @@
 <main id="page-dashboard" class="page-shell dash-page" hidden>
   <header class="app-bar">
-    <nav class="breadcrumb" aria-label="パンくず">
-      <div class="breadcrumb-path">
-        <span>ダッシュボード</span>
-      </div>
+    <nav class="app-nav" aria-label="画面">
+      {% with nav_page="dashboard" %}{% include "app-nav-tabs.html" %}{% endwith %}
       <div class="app-bar-actions">
-        <a href="/effort" data-nav>工数管理</a>
+        <div class="app-bar-account">
+          <span class="account-name">{{ current_user.name }}</span>
+          <a href="/logout">ログアウト</a>
+        </div>
       </div>
     </nav>
   </header>

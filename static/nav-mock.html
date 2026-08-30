@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>枠モック — 画面の切替</title>
+  <style>
+    :root {
+      --color-accent: #2b7fe8;
+      --color-accent-dark: #1554a0;
+      --color-text: #1a2332;
+      --color-border: #d0d7e0;
+      --color-bg: #f4f6f9;
+      --color-muted: #9aa5b4;
+      --page-gutter: 32px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--color-text);
+      font-family: sans-serif;
+      background: var(--color-bg);
+    }
+
+    .mock-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px 24px;
+      padding: 12px var(--page-gutter);
+      background: #1a2332;
+      color: #ffffff;
+      font-size: 13px;
+    }
+
+    .mock-tools strong {
+      font-size: 13px;
+    }
+
+    .mock-tools label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .mock-tools button {
+      min-height: 32px;
+      padding: 4px 12px;
+      border: 1px solid #4a5568;
+      border-radius: 6px;
+      background: transparent;
+      color: #ffffff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mock-tools button[aria-pressed="true"] {
+      border-color: #ffffff;
+      background: #ffffff;
+      color: #1a2332;
+    }
+
+    .page-shell {
+      max-width: none;
+      margin: 0;
+      padding: 24px var(--page-gutter) 48px;
+    }
+
+    .app-bar {
+      margin-bottom: 8px;
+    }
+
+    .app-nav,
+    .breadcrumb {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0;
+    }
+
+    .breadcrumb {
+      align-items: center;
+      min-height: 40px;
+    }
+
+    .breadcrumb-path {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .breadcrumb-path a {
+      color: var(--color-accent);
+      text-decoration: none;
+    }
+
+    .breadcrumb-sep {
+      color: var(--color-muted);
+      font-weight: 400;
+    }
+
+    .app-nav {
+      min-height: 48px;
+      padding-top: 6px;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .app-nav-tabs {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .app-nav-tabs a {
+      position: relative;
+      z-index: 0;
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      margin-bottom: -1px;
+      padding: 8px 14px;
+      border: 1px solid transparent;
+      border-bottom: 0;
+      border-radius: 8px 8px 0 0;
+      color: var(--color-muted);
+      font-size: 16px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .app-nav-tabs a:hover,
+    .app-nav-tabs a:focus-visible {
+      color: var(--color-text);
+      background: #ffffff;
+    }
+
+    .app-nav-tabs a[aria-current="page"] {
+      z-index: 1;
+      color: var(--color-text);
+      background: var(--color-bg);
+      border-color: var(--color-border);
+      transform: translateY(-3px);
+      padding-bottom: 11px;
+    }
+
+    .app-nav-tabs a[aria-disabled="true"] {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .app-bar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      flex-shrink: 0;
+      padding-bottom: 4px;
+    }
+
+    .app-bar-actions a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      color: var(--color-accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .app-bar-account {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .app-bar-account .account-name {
+      color: var(--color-text);
+      font-weight: 700;
+    }
+
+    .ghost-btn {
+      box-sizing: border-box;
+      min-height: 40px;
+      padding: 8px 16px;
+      border: 1px solid #afc1d6;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #24486f;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .timeline-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      min-width: 40px;
+      padding: 0;
+    }
+
+    .add-task-btn {
+      border-color: var(--color-accent-dark);
+      background: #2b7fe8;
+      color: #ffffff;
+    }
+
+    .page-status {
+      min-height: 1.5em;
+      margin: 0 0 16px;
+      color: #24486f;
+    }
+
+    .today-label {
+      margin: 0 0 16px;
+      color: #5a6a7a;
+      font-size: 14px;
+    }
+
+    .summary {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .summary-item {
+      margin: 0;
+      padding: 12px 16px;
+      background: #ffffff;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+    }
+
+    .summary-item dt,
+    .summary-label {
+      color: #5a6a7a;
+      font-size: 13px;
+    }
+
+    .summary-item dd,
+    .summary-value {
+      margin: 6px 0 0;
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .dash-summary {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .effort-summary {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .view-controls {
+      display: flex;
+    }
+
+    .view-controls button {
+      min-height: 40px;
+      padding: 8px 16px;
+      border: 1px solid #afc1d6;
+      background: #ffffff;
+      color: #24486f;
+      font: inherit;
+      font-weight: 700;
+    }
+
+    .view-controls button + button {
+      border-left: 0;
+    }
+
+    .view-controls button:first-child {
+      border-radius: 6px 0 0 6px;
+    }
+
+    .view-controls button:last-child {
+      border-radius: 0 6px 6px 0;
+    }
+
+    .view-controls button[aria-pressed="true"] {
+      border-color: var(--color-accent-dark);
+      background: #2b7fe8;
+      color: #ffffff;
+    }
+
+    .project-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0 0;
+    }
+
+    .board {
+      min-height: 160px;
+      padding: 20px;
+      background: #ffffff;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      color: #5a6a7a;
+    }
+
+    .note {
+      margin: 0 0 12px;
+      color: #5a6a7a;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="mock-tools">
+    <strong>Wave 10 枠モック</strong>
+    <span>本番のルートには載せていません。</span>
+    <div>
+      <button type="button" data-chrome="next" aria-pressed="true">この波の切替</button>
+      <button type="button" data-chrome="now" aria-pressed="false">いまのパンくず</button>
+    </div>
+    <label>
+      <input type="checkbox" id="no-projects">
+      案件 0 件
+    </label>
+  </div>
+
+  <main class="page-shell">
+    <header class="app-bar" id="app-bar"></header>
+    <p class="page-status" id="status"></p>
+    <div id="body"></div>
+  </main>
+
+  <script>
+    var screen = "dashboard";
+    var chromeMode = "next";
+    var noProjects = false;
+
+    var screens = {
+      dashboard: { label: "ダッシュボード", body: "dash" },
+      project: { label: "プロジェクト管理", body: "project" },
+      effort: { label: "工数管理", body: "effort" },
+      users: { label: "ユーザー", body: "users" }
+    };
+
+    function clockSvg() {
+      return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.5L10.5 11"/></svg>';
+    }
+
+    function accountHtml() {
+      return (
+        '<div class="app-bar-account">' +
+          '<span class="account-name">Alice</span>' +
+          '<a href="#logout">ログアウト</a>' +
+        "</div>"
+      );
+    }
+
+    function nextChrome() {
+      var current = function (id) {
+        return screen === id ? ' aria-current="page"' : "";
+      };
+      var projectDisabled = noProjects
+        ? ' aria-disabled="true" tabindex="-1"'
+        : "";
+      var right = "";
+      if (screen === "project") {
+        right =
+          '<button type="button" class="ghost-btn">人別割当</button>' +
+          '<button type="button" class="ghost-btn timeline-toggle" aria-label="タイムライン">' +
+            clockSvg() +
+          "</button>";
+      }
+      return (
+        '<nav class="app-nav" aria-label="画面">' +
+          '<div class="app-nav-tabs">' +
+            '<a href="#dashboard" data-go="dashboard"' + current("dashboard") + ">ダッシュボード</a>" +
+            '<a href="#project" data-go="project"' + current("project") + projectDisabled + ">プロジェクト管理</a>" +
+            '<a href="#effort" data-go="effort"' + current("effort") + ">工数管理</a>" +
+            '<a href="#users" data-go="users"' + current("users") + ">ユーザー</a>" +
+          "</div>" +
+          '<div class="app-bar-actions">' +
+            right +
+            accountHtml() +
+          "</div>" +
+        "</nav>"
+      );
+    }
+
+    function nowChrome() {
+      var path;
+      if (screen === "dashboard") {
+        path = "<span>ダッシュボード</span>";
+      } else if (screen === "project") {
+        path =
+          '<a href="#dashboard" data-go="dashboard">ダッシュボード</a>' +
+          '<span class="breadcrumb-sep" aria-hidden="true">/</span>' +
+          "<span>プロジェクト管理</span>";
+      } else if (screen === "effort") {
+        path =
+          '<a href="#dashboard" data-go="dashboard">ダッシュボード</a>' +
+          '<span class="breadcrumb-sep" aria-hidden="true">/</span>' +
+          "<span>工数管理</span>";
+      } else {
+        path =
+          '<a href="#dashboard" data-go="dashboard">ダッシュボード</a>' +
+          '<span class="breadcrumb-sep" aria-hidden="true">/</span>' +
+          "<span>ユーザー</span>";
+      }
+      var right = "";
+      if (screen === "dashboard") {
+        right =
+          '<a href="#effort" data-go="effort">工数管理</a>' +
+          '<a href="#users" data-go="users">ユーザー</a>';
+      } else if (screen === "project") {
+        right =
+          '<button type="button" class="ghost-btn">人別割当</button>' +
+          '<button type="button" class="ghost-btn timeline-toggle" aria-label="タイムライン">' +
+            clockSvg() +
+          "</button>";
+      }
+      return (
+        '<nav class="breadcrumb" aria-label="パンくず">' +
+          '<div class="breadcrumb-path">' + path + "</div>" +
+          '<div class="app-bar-actions">' +
+            right +
+            '<div class="app-bar-account">' +
+              '<span class="account-name">Alice</span>' +
+              '<a href="#logout">ログアウト</a>' +
+            "</div>" +
+          "</div>" +
+        "</nav>"
+      );
+    }
+
+    function bodyHtml() {
+      if (screen === "dashboard") {
+        return (
+          '<p class="today-label">2026年8月29日（土）</p>' +
+          '<section class="summary dash-summary" aria-label="全体の状況">' +
+            "<dl class=\"summary-item\"><dt>プロジェクト</dt><dd>3</dd></dl>" +
+            "<dl class=\"summary-item\"><dt>遅延</dt><dd>1</dd></dl>" +
+            "<dl class=\"summary-item\"><dt>今日かかっている</dt><dd>2</dd></dl>" +
+            "<dl class=\"summary-item\"><dt>全体の進捗</dt><dd>42%</dd></dl>" +
+          "</section>" +
+          '<p class="note">本体はダミーです。見るのは枠の切替です。</p>' +
+          '<div class="board">今日やること / プロジェクトカード</div>'
+        );
+      }
+      if (screen === "project") {
+        return (
+          '<div class="project-bar">' +
+            '<label class="project-select-label">プロジェクト</label>' +
+            "<select><option>案件A</option></select>" +
+            '<button type="button" class="ghost-btn">追加</button>' +
+            '<button type="button" class="ghost-btn" aria-label="プロジェクトの操作">…</button>' +
+          "</div>" +
+          '<div class="toolbar">' +
+            '<div class="view-controls" aria-label="画面を切り替える">' +
+              '<button type="button" aria-pressed="true">ガント</button>' +
+              '<button type="button" aria-pressed="false">カレンダー</button>' +
+              '<button type="button" aria-pressed="false">タスク</button>' +
+            "</div>" +
+            '<button type="button" class="add-task-btn">タスクを追加</button>' +
+          "</div>" +
+          '<div class="board">ガントのボード（ダミー）</div>'
+        );
+      }
+      if (screen === "effort") {
+        return (
+          '<section class="summary effort-summary" aria-label="今月の状況">' +
+            '<div class="summary-item"><div class="summary-label">今月の実績</div><div class="summary-value">18 H</div></div>' +
+            '<div class="summary-item"><div class="summary-label">割り当て案件数</div><div class="summary-value">2 件</div></div>' +
+            '<div class="summary-item"><div class="summary-label">月の目安</div><div class="summary-value">140 H</div></div>' +
+          "</section>" +
+          '<div class="board">日別ボード（ダミー）</div>'
+        );
+      }
+      return (
+        '<button type="button" class="ghost-btn add-task-btn">ユーザーを追加</button>' +
+        '<p class="note" style="margin-top:16px">本体はダミーです。切替の「ユーザー」が出っ張ります。</p>' +
+        '<div class="board">アカウント一覧（ダミー）</div>'
+      );
+    }
+
+    function render() {
+      document.getElementById("app-bar").innerHTML =
+        chromeMode === "next" ? nextChrome() : nowChrome();
+      document.getElementById("status").textContent = "";
+      document.getElementById("body").innerHTML = bodyHtml();
+    }
+
+    document.querySelector(".mock-tools").addEventListener("click", function (event) {
+      var chromeBtn = event.target.closest("[data-chrome]");
+      if (!chromeBtn) {
+        return;
+      }
+      chromeMode = chromeBtn.dataset.chrome;
+      document.querySelectorAll("[data-chrome]").forEach(function (button) {
+        button.setAttribute("aria-pressed", String(button === chromeBtn));
+      });
+      render();
+    });
+
+    document.getElementById("no-projects").addEventListener("change", function (event) {
+      noProjects = event.target.checked;
+      if (noProjects && screen === "project") {
+        screen = "dashboard";
+      }
+      render();
+    });
+
+    document.querySelector(".page-shell").addEventListener("click", function (event) {
+      var link = event.target.closest("[data-go]");
+      if (!link) {
+        return;
+      }
+      event.preventDefault();
+      if (link.getAttribute("aria-disabled") === "true") {
+        return;
+      }
+      var next = link.dataset.go;
+      if (next === "project" && noProjects) {
+        return;
+      }
+      screen = next;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

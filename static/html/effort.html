@@ -1,12 +1,13 @@
-<main id="page-effort" class="page-shell effort-page" hidden data-effort-panel="days" data-effort-view="actual" data-effort-empty="false">
+<main id="page-effort" class="page-shell effort-page" hidden data-effort-panel="days" data-effort-empty="false">
   <header class="app-bar">
-    <nav class="breadcrumb" aria-label="パンくず">
-      <div class="breadcrumb-path">
-        <a href="/" data-nav>ダッシュボード</a>
-        <span class="breadcrumb-sep" aria-hidden="true">/</span>
-        <span>工数管理</span>
+    <nav class="app-nav" aria-label="画面">
+      {% with nav_page="effort" %}{% include "app-nav-tabs.html" %}{% endwith %}
+      <div class="app-bar-actions">
+        <div class="app-bar-account">
+          <span class="account-name">{{ current_user.name }}</span>
+          <a href="/logout">ログアウト</a>
+        </div>
       </div>
-      <div class="app-bar-actions"></div>
     </nav>
   </header>
   <p id="effort-status" class="page-status" role="status" aria-live="polite"></p>
@@ -15,7 +16,7 @@
 
   <div class="effort-populated">
     <section class="summary" aria-label="今月の状況">
-      <button type="button" class="summary-item" data-panel="days" data-days-view="actual" aria-pressed="true">
+      <button type="button" class="summary-item" data-panel="days" aria-pressed="true">
         <span class="summary-label">今月の実績</span>
         <span class="summary-value" id="effort-sum-hours">0 H</span>
       </button>
@@ -30,11 +31,8 @@
     </section>
     <div class="toolbar">
       <div class="toolbar-view">
-        <div class="view-controls effort-days-controls" role="tablist" aria-label="日別の表示">
-          <button type="button" id="effort-view-planned" aria-pressed="false">計画</button>
-          <button type="button" id="effort-view-actual" aria-pressed="true">実績</button>
-          <button type="button" id="effort-view-plan" aria-pressed="false">月次計画</button>
-        </div>
+        <label class="project-select-label" for="effort-user-select">人</label>
+        <select id="effort-user-select" aria-label="工数を見る人"></select>
         <div class="cal-nav">
           <button type="button" class="cal-nav-btn" id="effort-prev" aria-label="前月">‹</button>
           <div class="cal-title">
@@ -53,38 +51,27 @@
     <p class="effort-capacity-note" id="effort-capacity-note"></p>
 
     <section class="section effort-panel effort-panel--assigned" aria-labelledby="effort-assigned-heading">
-      <h2 id="effort-assigned-heading">割り当て案件</h2>
-      <p class="empty-note" id="effort-assigned-empty" hidden>この月に割り当てた案件はありません。</p>
-      <ul class="effort-assigned-list" id="effort-assigned-list"></ul>
+      <span id="effort-assigned-heading" class="visually-hidden">割り当て案件</span>
+      <div id="effort-project-plans"></div>
     </section>
 
     <section class="section effort-panel effort-panel--tasks" aria-labelledby="effort-tasks-heading">
-      <h2 id="effort-tasks-heading">月の目安</h2>
-      <div id="effort-task-groups"></div>
+      <span id="effort-tasks-heading" class="visually-hidden">月の目安</span>
+      <div class="effort-tasks-split">
+        <div class="effort-tasks-col">
+          <span id="effort-task-groups-heading" class="visually-hidden">タスクの内訳</span>
+          <div id="effort-task-groups"></div>
+        </div>
+        <div class="effort-tasks-col">
+          <span id="effort-user-plan-heading" class="visually-hidden">人別割当</span>
+          <div id="effort-user-plans"></div>
+        </div>
+      </div>
     </section>
 
-    <section class="section effort-panel effort-panel--days" aria-label="日別">
-      <div class="calendar-board" id="effort-board" data-effort-view="actual">
-        <div class="cal-wrapper">
-          <div class="cal-grid-view" id="effort-grid-view">
-            <div class="cal-weekdays">
-              <div class="cal-weekday cal-weekday--sun">日</div>
-              <div class="cal-weekday">月</div>
-              <div class="cal-weekday">火</div>
-              <div class="cal-weekday">水</div>
-              <div class="cal-weekday">木</div>
-              <div class="cal-weekday">金</div>
-              <div class="cal-weekday cal-weekday--sat">土</div>
-            </div>
-            <div class="cal-grid" id="effort-grid"></div>
-          </div>
-          <div class="cal-list-view" id="effort-list-view">
-            <div class="cal-list" id="effort-list"></div>
-          </div>
-          <div class="effort-plan-board" id="effort-plan-board">
-            <div class="effort-plan-scroll" id="effort-plan-scroll"></div>
-          </div>
-        </div>
+    <section class="section effort-panel effort-panel--days" aria-label="月次計画">
+      <div class="effort-plan-board" id="effort-plan-board">
+        <div class="effort-plan-scroll" id="effort-plan-scroll"></div>
       </div>
     </section>
   </div>

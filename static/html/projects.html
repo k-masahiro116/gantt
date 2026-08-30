@@ -1,0 +1,51 @@
+<main id="page-projects" class="page-shell projects-page" hidden>
+  <header class="app-bar">
+    <nav class="app-nav" aria-label="画面">
+      {% with nav_page="gantt" %}{% include "app-nav-tabs.html" %}{% endwith %}
+      <div class="app-bar-actions">
+        <div class="app-bar-account">
+          <span class="account-name">{{ current_user.name }}</span>
+          <a href="/logout">ログアウト</a>
+        </div>
+      </div>
+    </nav>
+  </header>
+  <p id="projects-status" class="page-status" role="status" aria-live="polite"></p>
+
+  <button type="button" class="add-task-btn" id="projects-add-btn">プロジェクトを追加</button>
+
+  <section class="section" aria-labelledby="projects-heading">
+    <h2 id="projects-heading" class="visually-hidden">一覧</h2>
+    <p id="projects-loading" class="empty-note">読み込んでいます…</p>
+    <p id="projects-empty" class="empty-note" hidden>プロジェクトがありません。追加は上の「プロジェクトを追加」です。</p>
+    <div id="projects-content" hidden>
+      <div class="toolbar">
+        <div class="toolbar-view">
+          <label class="project-select-label" for="projects-filter">状態</label>
+          <select id="projects-filter">
+            <option value="">すべて</option>
+            <option value="進行中">進行中</option>
+            <option value="完了">完了</option>
+          </select>
+          <span class="count-text" id="projects-count"></span>
+        </div>
+      </div>
+      <div class="projects-table-wrap" id="projects-table-wrap">
+        <table class="projects-table">
+          <thead>
+            <tr>
+              <th class="tbl-sortable" data-sort="id" scope="col" aria-sort="none" title="クリックして並べ替え">ID<span class="tbl-sort-icon" aria-hidden="true">↕</span></th>
+              <th class="tbl-sortable" data-sort="name" scope="col" aria-sort="none" title="クリックして並べ替え">名前<span class="tbl-edit-hint">✎</span><span class="tbl-sort-icon" aria-hidden="true">↕</span></th>
+              <th class="tbl-sortable" data-sort="start" scope="col" aria-sort="none" title="クリックして並べ替え">開始日<span class="tbl-edit-hint">✎</span><span class="tbl-sort-icon" aria-hidden="true">↕</span></th>
+              <th class="tbl-sortable" data-sort="end" scope="col" aria-sort="none" title="クリックして並べ替え">終了日<span class="tbl-edit-hint">✎</span><span class="tbl-sort-icon" aria-hidden="true">↕</span></th>
+              <th class="tbl-sortable" data-sort="status" scope="col" aria-sort="none" title="クリックして並べ替え">状態<span class="tbl-edit-hint">✎</span><span class="tbl-sort-icon" aria-hidden="true">↕</span></th>
+              <th scope="col">操作</th>
+            </tr>
+          </thead>
+          <tbody id="projects-tbody"></tbody>
+        </table>
+      </div>
+      <nav class="pager" id="projects-pager" aria-label="ページ移動"></nav>
+    </div>
+  </section>
+</main>

@@ -20,14 +20,21 @@ function escapeHtml(value) {
 }
 
 function formatDate(value) {
-  var date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "";
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      return "";
+    }
+    var year = value.getFullYear();
+    var month = String(value.getMonth() + 1).padStart(2, "0");
+    var day = String(value.getDate()).padStart(2, "0");
+    return year + "-" + month + "-" + day;
   }
-  var year = date.getFullYear();
-  var month = String(date.getMonth() + 1).padStart(2, "0");
-  var day = String(date.getDate()).padStart(2, "0");
-  return year + "-" + month + "-" + day;
+  var text = String(value || "").trim();
+  var match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    return match[1] + "-" + match[2] + "-" + match[3];
+  }
+  return "";
 }
 
 function setStatus(message, kind) {
@@ -40,8 +47,24 @@ function setStatus(message, kind) {
   }
 }
 
+function csrfToken() {
+  var meta = document.querySelector('meta[name="csrf-token"]');
+  return meta ? meta.getAttribute("content") || "" : "";
+}
+
 function api(path, options) {
+  options = options || {};
+  var headers = Object.assign({}, options.headers || {});
+  var method = String(options.method || "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD") {
+    headers["X-CSRFToken"] = csrfToken();
+  }
+  options.headers = headers;
   return fetch(path, options).then(function (response) {
+    if (response.status === 401 && path !== "/api/session") {
+      window.location.href = "/login";
+      throw new Error("ログインしてください");
+    }
     if (response.status === 204) {
       return null;
     }
@@ -50,6 +73,30 @@ function api(path, options) {
         throw new Error(body.error || "HTTP " + response.status);
       }
       return body;
+    });
+  });
+}
+
+function downloadProjectCsv(projectId, name) {
+  return fetch("/api/projects/" + encodeURIComponent(projectId) + "/csv").then(function (response) {
+    if (response.status === 401) {
+      window.location.href = "/login";
+      throw new Error("ログインしてください");
+    }
+    if (!response.ok) {
+      return response.json().then(function (body) {
+        throw new Error(body.error || "HTTP " + response.status);
+      });
+    }
+    return response.blob().then(function (blob) {
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = (name || "project") + ".csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
     });
   });
 }

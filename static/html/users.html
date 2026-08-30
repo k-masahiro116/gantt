@@ -1,0 +1,95 @@
+<main id="page-users" class="page-shell users-page" data-users-view="{{ users_view }}" hidden>
+  <header class="app-bar">
+    <nav class="app-nav" aria-label="画面">
+      {% with nav_page="users" %}{% include "app-nav-tabs.html" %}{% endwith %}
+      <div class="app-bar-actions">
+        <div class="app-bar-account">
+          <span class="account-name">{{ current_user.name }}</span>
+          <a href="/logout">ログアウト</a>
+        </div>
+      </div>
+    </nav>
+  </header>
+  <p id="users-status" class="page-status" role="status" aria-live="polite"></p>
+
+  <div class="toolbar">
+    <div class="toolbar-view">
+      <div class="view-controls" aria-label="画面を切り替える">
+        <button type="button" id="users-view-list" data-users-view="list" aria-pressed="{{ 'true' if users_view == 'list' else 'false' }}">一覧</button>
+        <button type="button" id="users-view-assignments" data-users-view="assignments" aria-pressed="{{ 'true' if users_view == 'assignments' else 'false' }}">プロジェクト割当</button>
+      </div>
+      <div class="cal-nav" id="users-assign-month"{% if users_view != 'assignments' %} hidden{% endif %}>
+        <button type="button" class="cal-nav-btn" id="users-assign-prev" aria-label="前月">‹</button>
+        <div class="cal-title">
+          <span id="users-assign-year"></span>年
+          <span id="users-assign-month-num"></span>月
+        </div>
+        <button type="button" class="cal-nav-btn" id="users-assign-next" aria-label="次月">›</button>
+      </div>
+      <button type="button" class="today-btn" id="users-assign-this-month"{% if users_view != 'assignments' %} hidden{% endif %}>今月</button>
+    </div>
+  </div>
+
+  <button type="button" class="add-task-btn" id="users-add-btn"{% if users_view != 'list' %} hidden{% endif %}>ユーザーを追加</button>
+
+  <section class="section" id="users-list-panel" aria-labelledby="users-heading"{% if users_view != 'list' %} hidden{% endif %}>
+    <h2 id="users-heading" class="visually-hidden">アカウント</h2>
+    <p id="users-loading" class="empty-note">読み込んでいます…</p>
+    <div class="users-table-wrap" id="users-table-wrap" hidden>
+      <table class="users-table">
+        <thead>
+          <tr>
+            <th>表示名</th>
+            <th>ログイン ID</th>
+            <th>状態</th>
+            <th>当月工数</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="users-table-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" id="users-assign-panel" aria-labelledby="users-assign-heading"{% if users_view != 'assignments' %} hidden{% endif %}>
+    <h2 id="users-assign-heading" class="visually-hidden">プロジェクト割当</h2>
+    <p id="users-assign-loading" class="empty-note">読み込んでいます…</p>
+    <p id="users-assign-empty" class="empty-note" hidden>進行中のプロジェクトがありません。</p>
+    <div class="users-table-wrap assign-table-wrap" id="users-assign-wrap" hidden>
+      <table class="users-table assign-table" id="users-assign-table">
+        <thead></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog id="users-modal" aria-labelledby="users-modal-title">
+  <div class="task-modal-inner">
+    <button type="button" class="modal-close-btn" id="users-modal-close" aria-label="閉じる">×</button>
+    <h2 id="users-modal-title">ユーザーを追加</h2>
+    <form id="users-form">
+      <input type="hidden" id="users-edit-id" name="id">
+      <input type="hidden" id="users-form-mode" value="add">
+      <label id="users-login-label">
+        ログイン ID
+        <input type="text" id="users-login" name="login" required minlength="3" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </label>
+      <label id="users-name-label">
+        表示名
+        <input type="text" id="users-name" name="name" required maxlength="80" autocomplete="off">
+      </label>
+      <label id="users-active-label" hidden>
+        状態
+        <select id="users-active" name="active">
+          <option value="true">利用中</option>
+          <option value="false">停止</option>
+        </select>
+      </label>
+      <div class="form-actions">
+        <button type="button" id="users-cancel-btn">キャンセル</button>
+        <button type="submit" id="users-save-btn">追加する</button>
+      </div>
+    </form>
+  </div>
+</dialog>

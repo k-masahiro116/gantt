@@ -88,6 +88,7 @@ function renderTimeline() {
         escapeHtml(formatTimelineShortDate(task.start)) +
         " 〜 " +
         escapeHtml(formatTimelineShortDate(task.end)) +
+        (task.assignee ? "　" + escapeHtml(task.assignee) : "") +
       "</p>";
     timelineStream.appendChild(button);
   });

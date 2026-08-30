@@ -1,6 +1,7 @@
 /* ガントチャート */
 
 .gantt-board {
+  position: relative;
   display: flex;
   align-items: stretch;
   background: #ffffff;
@@ -8,6 +9,16 @@
   border-radius: 8px;
   overflow: hidden;
   overflow-anchor: none;
+}
+
+.gantt-insert-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #2b7fe8;
+  pointer-events: none;
+  z-index: 6;
 }
 
 .gantt-gutter {
@@ -21,34 +32,58 @@
 .insert-row-btn,
 .remove-spacer-btn {
   position: absolute;
-  left: 4px;
-  width: 24px;
+  left: 6px;
+  width: 20px;
   height: 20px;
   min-height: 0;
   padding: 0;
-  border: 1px solid #afc1d6;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #24486f;
-  font-size: 14px;
-  font-weight: 700;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 500;
   line-height: 1;
   cursor: pointer;
 }
 
-.insert-row-btn:hover {
-  border-color: #1554a0;
-  background: #2b7fe8;
-  color: #ffffff;
+.insert-row-btn {
+  color: #94a3b8;
+}
+
+.insert-row-btn:hover,
+.insert-row-btn[aria-expanded="true"] {
+  color: #2b7fe8;
+}
+
+.gutter-insert-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 120px;
+  padding: 6px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.gutter-insert-menu button {
+  display: block;
+  width: 100%;
+  margin: 0;
+  text-align: left;
+  font-weight: 700;
+}
+
+.gutter-insert-menu button:hover {
+  background: var(--color-bg);
 }
 
 .remove-spacer-btn {
-  color: #9b1c1c;
-  border-color: #e8b4b4;
+  color: #cbd5e1;
 }
 
 .remove-spacer-btn:hover {
-  background: #fdecec;
+  color: #dc2626;
 }
 
 .gantt-scroll {
@@ -61,6 +96,54 @@
 
 .gantt .bar-wrapper.is-spacer {
   display: none;
+}
+
+.gantt-demo .gantt .bar-wrapper .bar {
+  fill: #2b7fe8;
+}
+
+.gantt-demo .gantt .bar-wrapper .bar-progress {
+  fill: #1554a0;
+}
+
+.gantt-demo .gantt .bar-wrapper.bar-color-teal .bar {
+  fill: #14b8a6;
+}
+
+.gantt-demo .gantt .bar-wrapper.bar-color-teal .bar-progress {
+  fill: #0f766e;
+}
+
+.gantt-demo .gantt .bar-wrapper.bar-color-green .bar {
+  fill: #22c55e;
+}
+
+.gantt-demo .gantt .bar-wrapper.bar-color-green .bar-progress {
+  fill: #15803d;
+}
+
+.gantt-demo .gantt .bar-wrapper.bar-color-purple .bar {
+  fill: #8b5cf6;
+}
+
+.gantt-demo .gantt .bar-wrapper.bar-color-purple .bar-progress {
+  fill: #6d28d9;
+}
+
+.gantt-demo .gantt .bar-wrapper.bar-color-slate .bar {
+  fill: #64748b;
+}
+
+.gantt-demo .gantt .bar-wrapper.bar-color-slate .bar-progress {
+  fill: #334155;
+}
+
+.gantt-demo .gantt .bar-wrapper.bar-color-pink .bar {
+  fill: #ec4899;
+}
+
+.gantt-demo .gantt .bar-wrapper.bar-color-pink .bar-progress {
+  fill: #be185d;
 }
 
 .gantt-demo .gantt .bar-wrapper.is-overdue .bar {
@@ -77,6 +160,32 @@
 
 .gantt-demo .gantt .bar-wrapper.is-done .bar-progress {
   fill: #065f46;
+}
+
+.gantt-color-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #5a6a7a;
+}
+
+.gantt-color-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gantt-color-legend .task-color-dot,
+.gantt-color-legend-item .task-color-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(15, 35, 55, 0.12);
 }
 
 .gantt-demo .gantt .holiday-highlight {
